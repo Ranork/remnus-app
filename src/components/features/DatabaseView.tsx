@@ -45,6 +45,7 @@ import {
 } from '@/lib/types/views';
 import { isTableGroupableColumn, visibleRowIdsOfGroupedView } from '@/lib/tableGrouping';
 import { normalizeOption } from '@/lib/types/properties';
+import { rowDefaults } from '@/lib/utils/rowDefaults';
 // Shared with the dashboard renderer (a server component), so a filter selects
 // the same rows in a view and in a dashboard block. See src/lib/tableFilters.ts.
 import { applyFilters, applySorts } from '@/lib/tableFilters';
@@ -156,18 +157,6 @@ function defaultCalendarView(schema: any[], name = 'Calendar'): DatabaseView {
       openBehavior: 'center',
     },
   };
-}
-
-// Select/status columns with a configured default option pre-fill new rows,
-// so the option shows up already selected instead of empty.
-function getDefaultPropertiesFromSchema(schema: any[]): Record<string, any> {
-  const props: Record<string, any> = {};
-  for (const col of schema) {
-    if ((col.type === 'select' || col.type === 'status') && col.defaultValue) {
-      props[col.id] = col.defaultValue;
-    }
-  }
-  return props;
 }
 
 function getDefaultPropertiesFromFilters(filters: ViewFilter[], schema: any[]): Record<string, any> {
@@ -626,7 +615,9 @@ export default function DatabaseView({
   };
 
   const handleAddRow = (initialProperties?: Record<string, any>, opts?: { openAfterCreate?: boolean }) => {
-    const schemaDefaults = getDefaultPropertiesFromSchema(schema || []);
+    // The same defaults the server applies (`rowDefaults`), so the optimistic row already
+    // shows its default options instead of filling in after the round-trip.
+    const schemaDefaults = rowDefaults(schema || []);
     const filterProps = getDefaultPropertiesFromFilters(config.filters || [], schema || []);
     const mergedProperties = { ...schemaDefaults, ...filterProps, ...initialProperties };
 

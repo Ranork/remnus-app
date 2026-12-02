@@ -85,6 +85,7 @@ const COLUMN_INPUT = z.object({
   name: z.string(),
   type: z.string().describe('text | number | select | multi_select | status | user | multi_user | date | datetime | checkbox | url | email | phone'),
   options: z.array(z.any()).optional().describe('For select/multi_select/status: strings, or { value, group } where a status group is "todo" | "in_progress" | "complete". user/multi_user need none.'),
+  defaultValue: z.string().optional().describe('select/status: option new rows start with'),
 });
 const VIEW_INPUT = z.object({
   name: z.string().max(80),
@@ -645,11 +646,14 @@ export function registerWriteTools(server: McpServer, ctx: TokenContext) {
   server.registerTool(
     'update_database_schema',
     {
-      description: 'Add or remove columns. Removing is destructive (data loss) and needs confirm: true. The title column cannot be removed.',
+      description: 'Add or remove columns, or set defaults. Removing is destructive (data loss) and needs confirm: true. The title column cannot be removed.',
       inputSchema: {
         databaseId: z.string(),
         addColumns: z.array(COLUMN_INPUT).optional(),
         removeColumnIds: z.array(z.string()).optional().describe('Ids from get_database_schema'),
+        // Values are checked in the handler (an option of that column, or null): a typed
+        // record value costs every write session ~10 tokens of tools/list.
+        defaults: z.record(z.string(), z.any()).optional().describe('Column id or name: option new rows start with, null clears'),
         confirm: z.boolean().optional().default(false).describe('Required to remove columns'),
         contextRunId: CONTEXT_RUN_ID,
       },
@@ -659,7 +663,7 @@ export function registerWriteTools(server: McpServer, ctx: TokenContext) {
       }).passthrough(),
       annotations: { title: 'Update database schema', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     },
-    async ({ databaseId, addColumns, removeColumnIds, confirm, contextRunId }) => {
+    async ({ databaseId, addColumns, removeColumnIds, defaults, confirm, contextRunId }) => {
       if (ctx.scope !== 'write') {
         await logActivity(ctx, 'update_database_schema', 'error', 'database', databaseId);
         return { content: [{ type: 'text' as const, text: READ_ONLY_ERROR }], isError: true };
@@ -667,7 +671,7 @@ export function registerWriteTools(server: McpServer, ctx: TokenContext) {
       const contextError = await requireContext(ctx, contextRunId, 'update_database_schema', databaseId);
       if (contextError) return contextError;
       try {
-        const result = await updateDatabaseSchemaById(ctx.workspaceId, databaseId, { addColumns, removeColumnIds }, confirm ?? false);
+        const result = await updateDatabaseSchemaById(ctx.workspaceId, databaseId, { addColumns, removeColumnIds, defaults }, confirm ?? false);
         const text = JSON.stringify(result);
         await logActivity(ctx, 'update_database_schema', 'success', 'database', databaseId, text);
         return { content: [{ type: 'text' as const, text }], structuredContent: result };

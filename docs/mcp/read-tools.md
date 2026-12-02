@@ -119,7 +119,7 @@ Get the column schema and saved views of a database, without fetching rows. Use 
 |---|---|---|---|
 | `databaseId` | string | ✓ | Database ID (from `list_workspace` or `search_workspace`) |
 
-**Returns** — `{ name, schema: [{ id, name, type, options? }], views: [{ id, name, config, icon?, iconColor? }] }` (`views` always has at least one entry — a database with no saved views implicitly has a default Table view).
+**Returns** — `{ name, schema: [{ id, name, type, options?, defaultValue? }], views: [{ id, name, config, icon?, iconColor? }] }` (`views` always has at least one entry — a database with no saved views implicitly has a default Table view). `defaultValue` is the option a new row gets in that select/status column when it is created without one — the stock Status column's built-in first "to do" option included. Set or clear it with `update_database_schema.defaults`.
 
 ---
 

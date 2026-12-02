@@ -51,8 +51,8 @@ Column types: `text` | `number` | `select` | `multi_select` | `status` | `user` 
 - `bulk_delete_pages` — delete up to 100 pages/rows/databases in one call. **Guarded**, same preview/confirm shape as `delete_page`. Response reports each id's own ok/error — never all-or-nothing.
 - `move_item` — reparent a sidebar item; `newParentId: null` → root. `position` (0 = first) sets its place among siblings; pass the current parent to reorder in place.
 - `bulk_move_items` — move up to 100 items in one call: pass `newParentId` to reparent (batched `move_item`), or `targetDatabaseId` to move database rows to a different database. Cross-database moves are refused entirely if the target's columns don't cover the source's by name and type.
-- `create_database` — new database with a custom schema; pass an `icon` and the `views` people will use (kanban on status, calendar on dates).
-- `update_database_schema` — add/remove columns. Removing is **guarded.**
+- `create_database` — new database with a custom schema; pass an `icon` and the `views` people will use (kanban on status, calendar on dates). A select/status column can take a `defaultValue` (one of its options) — the value rows start with.
+- `update_database_schema` — add/remove columns, or set a column's default with `defaults` (`{ "Stage": "Idea" }`; `null` clears). Removing is **guarded.**
 - `create_dashboard` — a live status screen (metrics, charts, lists, embedded views, text) over this workspace's databases, written as JSON blocks. Read `remnus://dashboard/catalog` first — it has the fields and three templates to fill in. Column fields take names. The result gives the page `url` to show the user and `warnings` for blocks that will render empty or broken — act on them, you cannot see the screen.
 - `update_dashboard` — patch a dashboard by block id: `add`, `update` (`{id, ...changed fields}`, merged), `remove`, `order`. Never resend the whole spec. All-or-nothing.
 - `add_comment` — leave a note or closure comment on a page/row, in a thread separate from its content. **Append-only** — you cannot edit or delete your own comment afterward, so use `update_page` instead if the content itself needs to change.
@@ -135,7 +135,7 @@ Creating several pages or rows? One `bulk_create_pages` call. Updating several r
 
 **"Read these N specific pages/rows"** (IDs already known, e.g. from a prior `search_workspace`/`get_related_pages`/`get_changes_since`, possibly across databases) → one `get_pages` call instead of a `get_page` loop. If they all share one database, `query_database` with `filters`/`fields` is cheaper still.
 
-**"Add a new task"** → resolve the database id → `get_database_schema` for property keys → `create_page` with `databaseId` + `properties`.
+**"Add a new task"** → resolve the database id → `get_database_schema` for property keys → `create_page` with `databaseId` + `properties`. Columns you leave out get their `defaultValue` from the schema (a row lands in the board's first column, as when a person adds it), so pass only what differs.
 
 **"Set up a database for X"** → `create_database` with a sensible schema, an `icon` and the `views` people will use (a Title column is auto-prepended). Then one `bulk_create_pages` call for the rows.
 

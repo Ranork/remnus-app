@@ -15,21 +15,11 @@ import { syncPageLinks, removeOutgoingPageLinks } from '@/lib/services/pageLinks
 import { touchWorkspaces } from '@/lib/services/changeVersion';
 import { getPageProvenance } from '@/lib/services/pageProvenance';
 import { coerceRowValues, extractRowContent, assignOptionColors, type DatabaseColumn } from '@/lib/utils/propertyCoercion';
-import { stockStatusDefault } from '@/lib/templates';
+import { rowDefaults } from '@/lib/utils/rowDefaults';
 import { BULK_ROWS_PER_CALL } from '@/lib/constants/bulkRows';
 import { roleAllows, roleRefusal, type WorkspaceNeed } from '@/lib/auth/workspaceRole';
 
 const MAX_BULK_ROWS = 500;
-
-function getSchemaDefaults(schema: DatabaseColumn[]): Record<string, any> {
-  const defaults: Record<string, any> = {};
-  for (const col of schema) {
-    if ((col.type === 'select' || col.type === 'status') && col.defaultValue) {
-      defaults[col.id] = col.defaultValue;
-    }
-  }
-  return defaults;
-}
 
 // Verify user has access to the workspace that owns this database.
 // Returns { userId, workspaceId } so callers can emit realtime events.
@@ -83,16 +73,14 @@ export async function createPage(
   const existing = await db.select({ sortOrder: pages.sortOrder }).from(pages).where(eq(pages.databaseId, databaseId));
   const maxSort = existing.reduce((max, p) => p.sortOrder > max ? p.sortOrder : max, 0);
 
-  // Defaults come from the database's own schema: a select/status column's configured
-  // default, and — for the stock `status` column — its first "to do" option
-  // (`stockStatusDefault`). A hard-coded `status: 'To Do'` used to land on every new
-  // row, so a board with other status options (or none) got a stray, colourless "To Do".
+  // Defaults come from the database's own schema (`rowDefaults`, shared with CSV import
+  // and MCP): a select/status column's configured default, and — for the stock `status`
+  // column — its first "to do" option. A hard-coded `status: 'To Do'` used to land on every
+  // new row, so a board with other status options (or none) got a stray, colourless "To Do".
   const [dbRow] = await db.select({ schema: databases.schema }).from(databases).where(eq(databases.id, databaseId)).limit(1);
   const schema = (Array.isArray(dbRow?.schema) ? dbRow.schema : []) as DatabaseColumn[];
-  const stockStatus = schema.find((c) => c.id === 'status' && (c.type === 'select' || c.type === 'status'));
-  const stockTodo = stockStatus && !stockStatus.defaultValue ? stockStatusDefault(stockStatus.options) : undefined;
 
-  const defaultProps = { title: title, ...(stockTodo ? { status: stockTodo } : {}), ...getSchemaDefaults(schema), ...initialProperties };
+  const defaultProps = { ...rowDefaults(schema), title: title, ...initialProperties };
 
   const now = new Date();
   await db.insert(pages).values({
@@ -465,7 +453,7 @@ export async function bulkCreatePages(
   const [dbRecord] = await db.select({ schema: databases.schema }).from(databases).where(eq(databases.id, databaseId)).limit(1);
   if (!dbRecord) throw new Error('Database not found');
   const schema = (dbRecord.schema ?? []) as DatabaseColumn[];
-  const schemaDefaults = getSchemaDefaults(schema);
+  const schemaDefaults = rowDefaults(schema);
 
   const existing = await db.select({ sortOrder: pages.sortOrder }).from(pages).where(eq(pages.databaseId, databaseId));
   let nextSort = existing.reduce((max, p) => (p.sortOrder > max ? p.sortOrder : max), 0);

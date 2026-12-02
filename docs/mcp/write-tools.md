@@ -28,6 +28,8 @@ Create a new standalone page or a database row.
 | `knowledge` | object | | OKF-aligned retrieval/lifecycle metadata |
 | `contextRunId` | string | | Context preflight ID (required in Strict mode) |
 
+**Column defaults** — a database row starts like a row a person adds in the app: every select/status column with a default (`defaultValue` in `get_database_schema`) gets it, so the row lands in the right board column. A value you pass in `properties` always wins — `null` included, which leaves that column empty. `bulk_create_pages` rows follow the same rule.
+
 Pass either `parentId` (standalone page) or `databaseId` (database row), not both.
 
 **Linking to another item** — write `<a data-page-link href="/page/<id>">Title</a>` in the markdown (`/db/<databaseId>` for a database, `/db/<databaseId>/<rowId>` for a row). That is the form the editor produces, and the one `get_related_pages` and context packs follow; wiki-style `[[Title]]` is plain text. Dashboards stay out of the link graph by design — link one with a plain `[Title](/dashboard/<id>)`. The same applies to `update_page` and `bulk_create_pages` content.
@@ -226,6 +228,7 @@ Column types: `text`, `number`, `select`, `multi_select`, `status`, `user`, `mul
 - `status` — like `select`, but each option may include a `group`: `"todo"` | `"in_progress"` | `"complete"` (renders as a progress-ring glyph).
 - `user` / `multi_user` — store workspace member user ids (no `options` needed); resolved to member name + avatar in the UI.
 - An option is a plain string or an object whose text is `value` (`name` and `label` are read the same way, so Notion-shaped options work). An option with no text, or a `group` other than the three above (`"to do"`, `"in progress"` and `"done"` are accepted as aliases), is refused with an error naming the column — never stored as a placeholder.
+- `defaultValue` (select/status only) — the option new rows start with when they are created without a value for that column, by a person or an agent: `{ "name": "Stage", "type": "status", "options": [...], "defaultValue": "Idea" }`. It must be one of the column's options; anything else, or a default on another column type, refuses the whole call before anything is written. The default database (no `schema`) has none set, but its Status column starts rows at its first "to do" option.
 
 **Returns** — `{ id, databaseId, views? }`
 
@@ -233,20 +236,27 @@ Column types: `text`, `number`, `select`, `multi_select`, `status`, `user`, `mul
 
 ## update_database_schema
 
-Add or remove columns from an existing database. Removing columns is **destructive** (all data in that column is lost) and requires `confirm: true`.
+Add or remove columns of an existing database, or set the option new rows start with. Removing columns is **destructive** (all data in that column is lost) and requires `confirm: true`.
 
 **Parameters**
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `databaseId` | string | ✓ | | Database ID |
-| `addColumns` | array | | | Columns to add — same format as `create_database` schema |
+| `addColumns` | array | | | Columns to add — same format as `create_database` schema, `defaultValue` included |
 | `removeColumnIds` | array | | | Column IDs to remove (find IDs via `get_database_schema`) |
+| `defaults` | object | | | Column id or name → the option new rows start with; `null` clears it |
 | `confirm` | boolean | | `false` | Required when removing columns |
 
 The `Title` column cannot be removed.
 
-**Returns** — updated schema.
+`defaults` applies after `addColumns` / `removeColumnIds`, so it can name a column added in the same call. Each entry must name an existing select/status column and one of its options; one bad entry refuses the whole call and nothing is written. Changing a default never touches existing rows. Clearing the default of the stock `Status` column (`"status"`) brings back its built-in one — its first "to do" option — exactly as in the app.
+
+```json
+{ "databaseId": "…", "defaults": { "Stage": "Idea", "col_ab12cd34": null } }
+```
+
+**Returns** — `{ updated, schema }`, with each column's default in `defaultValue` as `get_database_schema` shows it.
 
 ---
 

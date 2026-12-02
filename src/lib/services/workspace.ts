@@ -38,6 +38,7 @@ import { searchMatchExpression, searchTerms } from './searchIndex';
 import { iconInputError } from '@/lib/icons';
 import type { StatusGroup } from '@/lib/types/properties';
 import { stockDatabaseSchema } from '@/lib/templates';
+import { columnDefaultError, rowDefaults, schemaWithEffectiveDefaults } from '@/lib/utils/rowDefaults';
 import englishTemplateText from '@/lib/starterContent/templates/en';
 import type { StockDatabaseText } from '@/lib/starterContent/types';
 
@@ -112,14 +113,20 @@ function autoColorOptions(options: any[], columnName: string): { value: string; 
 }
 
 function normalizeSchemaColumns(
-  cols: Array<{ id?: string; name: string; type: string; options?: any[] }>,
+  cols: Array<{ id?: string; name: string; type: string; options?: any[]; defaultValue?: string }>,
 ): any[] {
-  return cols.map(col => ({
-    ...col,
-    ...(col.options && (col.type === 'select' || col.type === 'multi_select' || col.type === 'status')
-      ? { options: autoColorOptions(col.options, col.name) }
-      : {}),
-  }));
+  return cols.map(col => {
+    const normalized = {
+      ...col,
+      ...(col.options && (col.type === 'select' || col.type === 'multi_select' || col.type === 'status')
+        ? { options: autoColorOptions(col.options, col.name) }
+        : {}),
+    };
+    // Checked against the normalized options, before anything is written.
+    const problem = columnDefaultError({ id: col.id ?? col.name, ...normalized });
+    if (problem) throw new Error(problem);
+    return normalized;
+  });
 }
 
 // ── Internal boundary check ───────────────────────────────────────────────────
@@ -136,9 +143,15 @@ async function assertItemInWorkspace(itemId: string, workspaceId: string) {
 }
 
 async function assertDatabaseInWorkspace(databaseId: string, workspaceId: string): Promise<string> {
+  return (await resolveDatabaseInWorkspace(databaseId, workspaceId)).dbId;
+}
+
+/** `assertDatabaseInWorkspace` that also hands back the schema it read on the way, for a
+ *  caller that needs it (row defaults, property names) without a second round-trip. */
+async function resolveDatabaseInWorkspace(databaseId: string, workspaceId: string): Promise<{ dbId: string; schema: any[] }> {
   // Accept both databases.id and workspace_items.id (itemId)
   const [row] = await db
-    .select({ workspaceId: workspaceItems.workspaceId, dbId: databases.id })
+    .select({ workspaceId: workspaceItems.workspaceId, dbId: databases.id, schema: databases.schema })
     .from(databases)
     .innerJoin(workspaceItems, eq(databases.itemId, workspaceItems.id))
     .where(eq(databases.id, databaseId))
@@ -146,12 +159,12 @@ async function assertDatabaseInWorkspace(databaseId: string, workspaceId: string
 
   if (row) {
     if (row.workspaceId !== workspaceId) throw new Error('Database not found or access denied');
-    return row.dbId;
+    return { dbId: row.dbId, schema: row.schema ?? [] };
   }
 
   // Try lookup by workspace_items.id (itemId)
   const [byItem] = await db
-    .select({ workspaceId: workspaceItems.workspaceId, dbId: databases.id })
+    .select({ workspaceId: workspaceItems.workspaceId, dbId: databases.id, schema: databases.schema })
     .from(databases)
     .innerJoin(workspaceItems, eq(databases.itemId, workspaceItems.id))
     .where(eq(workspaceItems.id, databaseId))
@@ -160,7 +173,7 @@ async function assertDatabaseInWorkspace(databaseId: string, workspaceId: string
   if (!byItem || byItem.workspaceId !== workspaceId) {
     throw new Error('Database not found or access denied');
   }
-  return byItem.dbId;
+  return { dbId: byItem.dbId, schema: byItem.schema ?? [] };
 }
 
 // ── Public API ─────────────────────────────────────────────────────────────────
@@ -556,7 +569,13 @@ export async function getDatabaseSchema(workspaceId: string, databaseId: string)
     .limit(1);
 
   if (!dbRecord) throw new Error('Database not found');
-  return { name: dbRecord.name, schema: dbRecord.schema, views: seedDefaultViews(dbRecord.views as any[] | null) };
+  // Each column's effective default (`schemaWithEffectiveDefaults`): what a row created
+  // without that value gets — the stock Status column's implicit "to do" included.
+  return {
+    name: dbRecord.name,
+    schema: dbRecord.schema ? schemaWithEffectiveDefaults(dbRecord.schema as any[]) : dbRecord.schema,
+    views: seedDefaultViews(dbRecord.views as any[] | null),
+  };
 }
 
 export async function queryDatabaseRows(
@@ -1419,7 +1438,7 @@ export async function createPageInWorkspace(
 ) {
   if (input.databaseId) {
     // Database row — resolve workspace_items.id → databases.id if needed
-    const resolvedDbId = await assertDatabaseInWorkspace(input.databaseId, workspaceId);
+    const { dbId: resolvedDbId, schema } = await resolveDatabaseInWorkspace(input.databaseId, workspaceId);
 
     const existing = await db
       .select({ sortOrder: pages.sortOrder })
@@ -1427,9 +1446,7 @@ export async function createPageInWorkspace(
       .where(eq(pages.databaseId, resolvedDbId));
     const maxSort = existing.reduce((max, p) => (p.sortOrder > max ? p.sortOrder : max), 0);
 
-    const resolvedProps = input.properties
-      ? await resolvePropertiesBySchema(resolvedDbId, input.properties)
-      : {};
+    const resolvedProps = input.properties ? resolvePropertiesWithSchema(schema, input.properties) : {};
 
     const id = crypto.randomUUID();
     const now = new Date();
@@ -1438,7 +1455,8 @@ export async function createPageInWorkspace(
       databaseId: resolvedDbId,
       title: input.title,
       content: input.content ?? '',
-      properties: { title: input.title, ...resolvedProps },
+      // The same starting values as a row added in the app; anything the agent gave wins.
+      properties: { ...rowDefaults(schema), title: input.title, ...resolvedProps },
       sortOrder: maxSort + 1,
       createdAt: now,
       updatedAt: now,
@@ -1732,14 +1750,14 @@ export async function createPagesInWorkspaceBulk(
       const base = nextSort.get(dbId) ?? 0;
       const sortOrder = base + 1;
       nextSort.set(dbId, sortOrder);
-      const schema: Array<{ id: string; name: string }> = dbByRef.get(entry.databaseId!)?.schema ?? [];
+      const schema: Array<{ id: string; name: string; type: string }> = dbByRef.get(entry.databaseId!)?.schema ?? [];
       const resolvedProps = entry.properties ? resolvePropertiesWithSchema(schema, entry.properties) : {};
       dbRows.push({
         id: plan.id,
         databaseId: dbId,
         title: entry.title,
         content: entry.content ?? '',
-        properties: { title: entry.title, ...resolvedProps },
+        properties: { ...rowDefaults(schema), title: entry.title, ...resolvedProps },
         sortOrder,
         createdAt: now,
         updatedAt: now,
@@ -2350,7 +2368,7 @@ export async function createDatabaseInWorkspace(
   workspaceId: string,
   input: {
     name: string;
-    schema?: Array<{ name: string; type: string; options?: any[] }>;
+    schema?: Array<{ name: string; type: string; options?: any[]; defaultValue?: string }>;
     parentId?: string;
     icon?: string;
     iconColor?: string;
@@ -2376,6 +2394,7 @@ export async function createDatabaseInWorkspace(
         name: col.name,
         type: col.type,
         ...(col.options ? { options: col.options } : {}),
+        ...(col.defaultValue != null ? { defaultValue: col.defaultValue } : {}),
       }))
     : stockDatabaseSchema(stockText);
 
@@ -2420,8 +2439,10 @@ export async function updateDatabaseSchemaById(
   workspaceId: string,
   databaseId: string,
   changes: {
-    addColumns?: Array<{ name: string; type: string; options?: any[] }>;
+    addColumns?: Array<{ name: string; type: string; options?: any[]; defaultValue?: string }>;
     removeColumnIds?: string[];
+    /** Column id or name → the option new rows start with; null clears it. */
+    defaults?: Record<string, string | null>;
   },
   confirm: boolean,
 ) {
@@ -2456,16 +2477,31 @@ export async function updateDatabaseSchemaById(
         name: col.name,
         type: col.type,
         ...(col.options ? { options: col.options } : {}),
+        ...(col.defaultValue != null ? { defaultValue: col.defaultValue } : {}),
       })),
     );
     newSchema = [...newSchema, ...added];
+  }
+
+  // Defaults of columns that exist after the adds/removes above. Every entry is checked
+  // before anything is written, so one bad entry leaves the schema as it was.
+  for (const [ref, value] of Object.entries(changes.defaults ?? {})) {
+    const col = resolveColumnRef(newSchema, ref);
+    if (!col) throw new Error(`Column "${ref}" not found. Use an id or name from get_database_schema.`);
+    const next = { ...col };
+    if (value === null) delete next.defaultValue;
+    else next.defaultValue = value;
+    const problem = columnDefaultError(next);
+    if (problem) throw new Error(problem);
+    newSchema = newSchema.map((c: any) => (c === col ? next : c));
   }
 
   await db.update(databases)
     .set({ schema: newSchema, updatedAt: new Date() })
     .where(eq(databases.id, resolvedId));
 
-  return { updated: true, schema: newSchema };
+  // Read back like get_database_schema: with each column's effective default.
+  return { updated: true, schema: schemaWithEffectiveDefaults(newSchema) };
 }
 
 function resolveColumnRef(schema: any[], ref: string | undefined): any | undefined {
@@ -2615,19 +2651,6 @@ function resolvePropertiesWithSchema(
     resolved[colId ?? key] = value;
   }
   return resolved;
-}
-
-async function resolvePropertiesBySchema(
-  databaseId: string,
-  properties: Record<string, any>,
-): Promise<Record<string, any>> {
-  const [dbRecord] = await db
-    .select({ schema: databases.schema })
-    .from(databases)
-    .where(eq(databases.id, databaseId))
-    .limit(1);
-
-  return resolvePropertiesWithSchema(dbRecord?.schema ?? [], properties);
 }
 
 export async function updatePageById(

@@ -45,6 +45,31 @@ const FIRST_VISIT_WINDOW_DAYS = 7;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-02-new-rows-start-with-column-defaults',
+    date: '2026-12-02',
+    category: 'fixed',
+    title: {
+      en: 'New rows land in the right board column',
+      tr: 'Yeni satırlar panoda doğru sütuna düşüyor',
+      de: 'Neue Zeilen landen in der richtigen Board-Spalte',
+      es: 'Las filas nuevas caen en la columna correcta del tablero',
+      fr: 'Les nouvelles lignes arrivent dans la bonne colonne du tableau',
+      hi: 'नई पंक्तियाँ बोर्ड के सही कॉलम में आती हैं',
+      ru: 'Новые строки попадают в нужную колонку доски',
+      zh: '新行会落在看板的正确列中',
+    },
+    summary: {
+      en: "Rows your agent adds or you import now start with each column's default option, just like rows you add yourself, and your agent can set or change those defaults for you.",
+      tr: 'Ajanınızın eklediği ya da sizin içe aktardığınız satırlar artık kendi eklediğiniz satırlar gibi her sütunun varsayılan seçeneğiyle başlıyor ve ajanınız bu varsayılanları sizin için ayarlayıp değiştirebiliyor.',
+      de: 'Zeilen, die dein Agent anlegt oder die du importierst, beginnen jetzt wie selbst hinzugefügte Zeilen mit der Standardoption jeder Spalte, und dein Agent kann diese Standardwerte für dich festlegen oder ändern.',
+      es: 'Las filas que añade tu agente o que importas ahora empiezan con la opción predeterminada de cada columna, igual que las que añades tú, y tu agente puede definir o cambiar esos valores predeterminados por ti.',
+      fr: 'Les lignes ajoutées par votre agent ou importées commencent désormais avec l’option par défaut de chaque colonne, comme celles que vous ajoutez vous-même, et votre agent peut définir ou modifier ces valeurs par défaut pour vous.',
+      hi: 'आपके एजेंट की जोड़ी गई या आपकी इम्पोर्ट की गई पंक्तियाँ अब आपकी खुद जोड़ी गई पंक्तियों की तरह हर कॉलम के डिफ़ॉल्ट विकल्प से शुरू होती हैं, और आपका एजेंट आपके लिए ये डिफ़ॉल्ट सेट कर या बदल सकता है।',
+      ru: 'Строки, которые добавляет агент или которые вы импортируете, теперь начинаются со значения по умолчанию каждой колонки, как и добавленные вручную, а агент может задать или изменить эти значения за вас.',
+      zh: '智能体添加或你导入的行现在会像你亲手添加的行一样，以每列的默认选项开始，而且智能体可以替你设置或更改这些默认值。',
+    },
+  },
+  {
     id: '2026-10-12-desktop-opens-project-after-sign-in',
     date: '2026-10-12',
     category: 'fixed',

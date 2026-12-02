@@ -146,18 +146,10 @@ export function stockDatabaseSchema(text: StockDatabaseText): SchemaColumn[] {
   ];
 }
 
-/**
- * A new row's value for the stock `status` column (the blank database, the templates):
- * its first option in the "to do" group, in whatever language the database was made
- * ("To Do", "Yapılacak", "Backlog"). Stock columns from before the options carried a
- * group are plain strings — there the old "To Do" still applies.
- */
-export function stockStatusDefault(
-  options: readonly (string | { value: string; group?: string })[] | undefined,
-): string | undefined {
-  const entries = (options ?? []).map((o) => (typeof o === 'string' ? { value: o, group: undefined } : o));
-  return entries.find((o) => o.group === 'todo')?.value ?? entries.find((o) => o.value === 'To Do')?.value;
-}
+// A new row's value for the stock `status` column. It lives with the rest of the row
+// defaults (every path that creates rows reads them there); re-exported for the templates'
+// callers.
+export { stockStatusDefault } from '@/lib/utils/rowDefaults';
 
 // Sample dates are days from the Monday of the week the template is created in
 // (`weekDay`), never fixed dates: the calendar opens on a grid that starts one week
