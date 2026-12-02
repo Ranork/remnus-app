@@ -19,7 +19,9 @@ export default function ZoomProvider({ children }: { children: React.ReactNode }
   }, []);
 
   return (
-    <div className="h-screen w-screen overflow-hidden">
+    // `h-dvh`: in a phone browser the visible height, not the one behind its toolbars.
+    // `safe-top`: installed on an iPhone, the band under the status bar (globals.css).
+    <div className="safe-top h-dvh w-screen overflow-hidden">
       <div className="h-full w-full overflow-hidden">{children}</div>
     </div>
   );

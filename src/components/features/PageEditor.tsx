@@ -33,7 +33,7 @@ const PICKED_TYPES = new Set(['select', 'multi_select', 'status', 'user', 'multi
 const PROP_FIELD =
   'rounded-control px-1.5 -mx-1.5 outline-none transition-colors hover:bg-hover/60 focus-visible:bg-transparent focus-visible:shadow-[inset_0_0_0_1px_var(--color-focus)]';
 const PROP_INPUT =
-  'h-8 w-full min-w-0 bg-transparent text-ui text-fg placeholder:text-fg-4 focus:bg-transparent focus:shadow-[inset_0_0_0_1px_var(--color-focus)]';
+  'h-8 pointer-coarse:h-11 w-full min-w-0 bg-transparent text-ui text-fg placeholder:text-fg-4 focus:bg-transparent focus:shadow-[inset_0_0_0_1px_var(--color-focus)]';
 
 function debounce<T extends (...args: any[]) => any>(fn: T, delay: number) {
   let timer: ReturnType<typeof setTimeout>;
@@ -361,7 +361,7 @@ const PageEditor = forwardRef<PageEditorHandle, PageEditorProps>(function PageEd
         <div className="mb-8 flex min-h-8 items-center justify-between gap-3">
           <Link
             href={`/db/${database.id}`}
-            className="-ml-2 inline-flex h-8 min-w-0 items-center gap-1.5 rounded-control px-2 text-ui text-fg-3 transition-colors hover:bg-hover hover:text-fg"
+            className="-ml-2 inline-flex h-8 pointer-coarse:h-11 min-w-0 items-center gap-1.5 rounded-control px-2 text-ui text-fg-3 transition-colors hover:bg-hover hover:text-fg"
           >
             <ArrowLeft size={16} className="shrink-0" />
             <span className="truncate">{database.name}</span>
@@ -494,7 +494,7 @@ const PageEditor = forwardRef<PageEditorHandle, PageEditorProps>(function PageEd
                 value={val}
                 onChange={(next) => handlePropertyChange(col.id, next)}
                 onCreateOption={col.type === 'select' || col.type === 'multi_select' ? (v) => handleCreateOption(col.id, v) : undefined}
-                triggerClassName={`${PROP_FIELD} flex min-h-8 w-full flex-wrap items-center gap-1 py-1 text-left cursor-pointer`}
+                triggerClassName={`${PROP_FIELD} flex min-h-8 pointer-coarse:min-h-11 w-full flex-wrap items-center gap-1 py-1 text-left cursor-pointer`}
                 triggerLabel={col.name}
               >
                 {display}
@@ -509,7 +509,7 @@ const PageEditor = forwardRef<PageEditorHandle, PageEditorProps>(function PageEd
                     setDateAnchorRect((e.currentTarget as HTMLElement).getBoundingClientRect());
                     setOpenDateColId(openDateColId === col.id ? null : col.id);
                   }}
-                  className={`${PROP_FIELD} flex h-8 w-full items-center text-left cursor-pointer`}
+                  className={`${PROP_FIELD} flex h-8 pointer-coarse:h-11 w-full items-center text-left cursor-pointer`}
                 >
                   <span className={val ? 'text-fg' : 'text-fg-4'}>
                     {val ? formatDateValue(String(val), col.type as 'date' | 'datetime', col.dateFormat, locale) : tDb('empty')}
@@ -588,7 +588,7 @@ const PageEditor = forwardRef<PageEditorHandle, PageEditorProps>(function PageEd
           return (
             <div key={col.id} className="flex items-start gap-3 sm:gap-4">
               <div
-                className={`flex h-8 shrink-0 items-center gap-2 text-fg-3 select-none ${isPeek ? 'w-28 text-xs' : 'w-28 sm:w-40 text-ui'}`}
+                className={`flex h-8 pointer-coarse:h-11 shrink-0 items-center gap-2 text-fg-3 select-none ${isPeek ? 'w-28 text-xs' : 'w-28 sm:w-40 text-ui'}`}
                 title={col.name}
               >
                 <PropertyTypeIcon type={col.type} />

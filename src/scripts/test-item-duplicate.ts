@@ -87,13 +87,13 @@ const AUDIT_EXCEPTIONS: Record<string, string> = {
   // A public share link with write permission is its own grant, independent of membership.
   updateSharedPageContent: 'share permission',
 };
-const WRITE_VERB = /^(create|update|delete|duplicate|move|reparent|restore|add|revoke|set|reorder|bulk|detach|apply|rename|remove|import|mark|save|open|toggle|patch)/;
+const WRITE_VERB = /^(create|update|delete|duplicate|move|reparent|restore|add|revoke|set|reorder|bulk|detach|apply|rename|remove|import|mark|save|open|toggle|patch|quickAdd)/;
 const ROLE_NAMED = /'edit'|'own'|assertWorkspaceManagementAccess|loadSpecForWrite|requireWorkspaceRole\([^)]*true/;
 
 function auditActions() {
   console.log('\nserver actions name the role they need:');
   const dir = path.join(process.cwd(), 'src/lib/actions');
-  const files = ['page', 'database', 'workspace', 'dashboard', 'comments', 'trash', 'history', 'sharing', 'recurrence', 'knowledge'];
+  const files = ['page', 'database', 'workspace', 'dashboard', 'comments', 'trash', 'history', 'sharing', 'recurrence', 'knowledge', 'quickAdd'];
   let audited = 0;
   for (const file of files) {
     const source = readFileSync(path.join(dir, `${file}.ts`), 'utf8');

@@ -76,7 +76,7 @@ export function getSidebarAnimationClasses(sidebarVisible: boolean, peeking = fa
  */
 export function getMainContentClasses(sidebarVisible: boolean): string {
   return [
-    'relative flex-1 flex flex-col h-full overflow-hidden bg-sheet lg:bg-desk pb-14 lg:pb-0',
+    'relative flex-1 flex flex-col h-full overflow-hidden bg-sheet lg:bg-desk pb-(--mobile-nav-h) lg:pb-0',
     'transition-[padding-left] duration-200 ease-out',
     sidebarVisible ? 'lg:pl-72' : '',
   ].join(' ');

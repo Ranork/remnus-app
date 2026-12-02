@@ -3,7 +3,7 @@
 import React, { useState, useRef } from 'react';
 import { useProgressiveLimit } from '@/lib/useProgressiveLimit';
 import { useRouter } from 'next/navigation';
-import { GripVertical, Trash2, Plus, Copy, ExternalLink, ArrowUpRight, Maximize2, Link2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, KanbanSquare } from 'lucide-react';
+import { GripVertical, MoreHorizontal, Trash2, Plus, Copy, ExternalLink, ArrowUpRight, Maximize2, Link2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, KanbanSquare } from 'lucide-react';
 import { normalizeOption, formatDateValue } from '@/lib/types/properties';
 import { useLocale, useTranslations } from 'next-intl';
 import type { SelectOption } from '@/lib/types/properties';
@@ -377,7 +377,7 @@ export default function KanbanBoard({
                     e.stopPropagation();
                     handleToggleColumnCollapsed(columnPages, !allCardsCollapsed);
                   }}
-                  className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-fg-3 opacity-0 transition-opacity duration-100 group-hover/col:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100"
+                  className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-fg-3 opacity-0 transition-opacity duration-100 group-hover/col:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 pointer-coarse:hidden"
                   title={allCardsCollapsed ? t('expandAllCards') : t('collapseAllCards')}
                   aria-label={allCardsCollapsed ? t('expandAllCards') : t('collapseAllCards')}
                 >
@@ -434,13 +434,15 @@ export default function KanbanBoard({
                         <Checkbox size="sm" checked={isSelected} readOnly tabIndex={-1} aria-label={page.title || tPage('untitled')} />
                       </div>
                     )}
-                    {/* Hover card actions — not while picking cards: the whole card is the click target */}
-                    <div className={`absolute right-1.5 top-1.5 z-10 flex items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 ${locked ? 'hidden' : ''}`} onClick={(e) => e.stopPropagation()}>
+                    {/* Hover card actions — not while picking cards: the whole card is the click target.
+                        A touch screen has no hover: there the card menu stays in view (iOS has no
+                        long-press menu) and collapsing, a desk habit, is left out. */}
+                    <div className={`absolute right-1.5 top-1.5 z-10 flex items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:right-0.5 pointer-coarse:top-0.5 pointer-coarse:opacity-100 ${locked ? 'hidden' : ''}`} onClick={(e) => e.stopPropagation()}>
                       {/* Collapse/expand — hides the property list, keeping just the title */}
                       <button
                         type="button"
                         onClick={() => handleToggleCollapsed(page.id, !page.cardCollapsed)}
-                        className="flex size-6 cursor-pointer items-center justify-center rounded text-fg-3 transition-colors hover:bg-hover hover:text-fg"
+                        className="flex size-6 cursor-pointer items-center justify-center rounded text-fg-3 transition-colors hover:bg-hover hover:text-fg pointer-coarse:hidden"
                         title={page.cardCollapsed ? t('expandCard') : t('collapseCard')}
                         aria-label={page.cardCollapsed ? t('expandCard') : t('collapseCard')}
                       >
@@ -458,11 +460,12 @@ export default function KanbanBoard({
                           e.stopPropagation();
                           cardMenu.open(e, buildCardMenu(page.id));
                         }}
-                        className="flex size-6 cursor-grab items-center justify-center rounded text-fg-3 transition-colors hover:bg-hover hover:text-fg active:cursor-grabbing"
+                        className="flex size-6 cursor-grab items-center justify-center rounded text-fg-3 transition-colors hover:bg-hover hover:text-fg active:cursor-grabbing pointer-coarse:size-11 pointer-coarse:rounded-control"
                         title={hasSorts ? t('dragMove') : t('dragReorder')}
                         aria-label={hasSorts ? t('dragMove') : t('dragReorder')}
                       >
-                        <GripVertical size={14} />
+                        <GripVertical size={14} className="pointer-coarse:hidden" />
+                        <MoreHorizontal size={16} className="hidden pointer-coarse:block" />
                       </button>
                     </div>
 
@@ -476,7 +479,7 @@ export default function KanbanBoard({
                           hover — those buttons are `opacity-0` until then, so
                           holding the space permanently truncated titles that had
                           the room to show more. */}
-                      <h4 className={`flex items-center gap-1.5 text-sm font-medium text-fg transition-[padding-right] duration-200 ease-out ${selecting ? 'pr-7' : 'pr-1 group-hover:pr-12'} ${propertyTextClamp === 'truncate' ? 'overflow-hidden' : 'wrap-break-word whitespace-normal overflow-visible'}`}>
+                      <h4 className={`flex items-center gap-1.5 text-sm font-medium text-fg transition-[padding-right] duration-200 ease-out ${selecting ? 'pr-7' : 'pr-1 group-hover:pr-12 pointer-coarse:pr-10'} ${propertyTextClamp === 'truncate' ? 'overflow-hidden' : 'wrap-break-word whitespace-normal overflow-visible'}`}>
                         <div className="relative shrink-0 select-none">
                           <button
                             type="button"
@@ -647,13 +650,14 @@ export default function KanbanBoard({
                   );
                 })
               )}
-              {/* "+ New" at the bottom of the group, visible on hover of the column — only
+              {/* "+ New" at the bottom of the group, visible on hover of the column (always on
+                  a touch screen, which has no hover) — only
                   for someone who may create (no handler for a Viewer). */}
               {onCreatePage && (
                 <button
                   type="button"
                   onClick={() => onCreatePage(isUncategorized ? {} : { [groupByCol]: columnName })}
-                  className="mt-0.5 flex w-full shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2 py-1.5 text-left text-xs font-medium text-fg-3 opacity-0 transition duration-150 group-hover/col:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100"
+                  className="mt-0.5 flex w-full shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2 py-1.5 text-left text-xs font-medium text-fg-3 opacity-0 transition duration-150 group-hover/col:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 pointer-coarse:min-h-11 pointer-coarse:opacity-100"
                 >
                   <Plus size={14} />
                   <span>{t('new')}</span>

@@ -328,9 +328,10 @@ export default function PageFloat({
       onPointerEnter={preloadPanels}
       onFocus={preloadPanels}
       className={cn(
-        'relative',
+        // Steps aside while a phone's keyboard is up (F12, useSoftKeyboardFlag).
+        'hide-with-keyboard relative',
         slot === undefined &&
-          'fixed right-4 bottom-[calc(4.5rem+var(--consent-banner-height,0px))] z-30 lg:right-6 lg:bottom-[calc(1.5rem+var(--consent-banner-height,0px))]',
+          'fixed right-4 bottom-[calc(var(--mobile-nav-h)+1rem+var(--consent-banner-height,0px))] z-30 lg:right-6 lg:bottom-[calc(1.5rem+var(--consent-banner-height,0px))]',
       )}
     >
       {card}
@@ -353,7 +354,7 @@ export default function PageFloat({
                 aria-expanded={active}
                 aria-controls={active && wide ? cardId : undefined}
                 className={cn(
-                  'relative flex size-9 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus',
+                  'relative flex size-9 pointer-coarse:size-11 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus',
                   active ? 'bg-signal-soft text-signal-text' : 'text-fg-3 hover:bg-hover hover:text-fg',
                 )}
               >

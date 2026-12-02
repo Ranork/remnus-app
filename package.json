@@ -19,6 +19,7 @@
     "test:bulk-contract": "npx tsx src/scripts/test-bulk-contract.ts",
     "test:mcp-agent-contract": "npx tsx src/scripts/test-mcp-agent-contract.ts",
     "test:column-defaults": "npx tsx src/scripts/test-column-defaults.ts",
+    "test:quick-add": "npx tsx src/scripts/test-quick-add.ts",
     "test:oauth-refresh": "npx tsx src/scripts/test-oauth-refresh.ts",
     "test:row-selection": "npx tsx src/scripts/test-row-selection.ts",
     "test:trash-links": "npx tsx src/scripts/test-trash-links.ts",

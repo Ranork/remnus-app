@@ -943,7 +943,8 @@
     "bulkMoveConfirm": "Verschieben",
     "bulkMoveMismatch": "In dieser Datenbank fehlen diese Spalten oder sie haben einen anderen Typ: {columns}. Es wurde nichts verschoben.",
     "bulkMoved": "{count, plural, one {# Zeile nach {database} verschoben} other {# Zeilen nach {database} verschoben}}",
-    "bulkFailed": "Etwas ist schiefgelaufen. Bitte erneut versuchen."
+    "bulkFailed": "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
+    "cardOptions": "Kartenoptionen"
   },
   "Dashboard": {
     "deleteDashboard": "Dashboard löschen",
@@ -1361,7 +1362,12 @@
     "close": "Schließen",
     "workspace": "Arbeitsbereich",
     "user": "Benutzer",
-    "signOut": "Abmelden"
+    "signOut": "Abmelden",
+    "quickAdd": "Schnellnotiz",
+    "newOffline": "Sie sind offline",
+    "newOfflineHint": "Zum Hinzufügen einer Zeile braucht es eine Verbindung. Die Schnellnotiz hält Ihre Notiz auf diesem Gerät, bis Sie wieder online sind.",
+    "newFailed": "Zeile konnte nicht hinzugefügt werden",
+    "newFailedHint": "Etwas ist schiefgelaufen. Versuchen Sie es gleich noch einmal."
   },
   "Landing": {
     "navHome": "Startseite",
@@ -2739,5 +2745,49 @@
       "blog": "Blog",
       "company": "Unternehmen"
     }
+  },
+  "QuickAdd": {
+    "pageTitle": "Schnellnotiz",
+    "heading": "Schnellnotiz",
+    "lead": "Die erste Zeile wird der Titel, der Rest kommt in die Seite.",
+    "openApp": "App öffnen",
+    "textLabel": "Ihre Notiz",
+    "placeholder": "Eine Idee, ein Link, eine Notiz…",
+    "databaseLabel": "Datenbank",
+    "databasePlaceholder": "Datenbank wählen",
+    "save": "Speichern",
+    "savedTitle": "In {database} gespeichert",
+    "open": "Öffnen",
+    "chooseDatabase": "Wählen Sie die Datenbank, in die sie kommt.",
+    "emptyText": "Schreiben Sie zuerst etwas.",
+    "offlineTitle": "Sie sind offline",
+    "offlineBody": "Ihre Notiz bleibt auf diesem Gerät und wird gespeichert, sobald Sie wieder online sind.",
+    "failedTitle": "Noch nicht gespeichert",
+    "failedBody": "Ihre Notiz bleibt auf diesem Gerät. Sie wird gespeichert, wenn die Verbindung zurück ist – oder versuchen Sie es jetzt erneut.",
+    "outboxTitle": "{count, plural, one {# Notiz noch nicht gespeichert} other {# Notizen noch nicht gespeichert}}",
+    "outboxWaiting": "Wartet auf Verbindung",
+    "outboxViewOnly": "Diese Datenbank können Sie nur ansehen",
+    "outboxNotFound": "Diese Datenbank gibt es nicht mehr oder sie ist nicht mehr mit Ihnen geteilt",
+    "outboxConflict": "Diese Notiz konnte nicht gespeichert werden",
+    "retry": "Erneut versuchen",
+    "edit": "Bearbeiten",
+    "discard": "Verwerfen",
+    "cancel": "Abbrechen",
+    "discardConfirmTitle": "Diese Notiz verwerfen?",
+    "discardConfirmBody": "Sie ist nirgends gespeichert und ist danach weg.",
+    "editBusy": "Speichern oder leeren Sie zuerst die Notiz, die Sie gerade schreiben.",
+    "noTargetsTitle": "Noch nichts zum Hinzufügen",
+    "noTargetsBody": "Die Schnellnotiz legt Ihre Notiz in einer Datenbank ab. Erstellen Sie eine in der App oder bitten Sie den Workspace-Inhaber um Bearbeitungsrechte.",
+    "signingIn": "Melden Sie sich an, um Ihre Notiz zu speichern. Bis dahin bleibt sie auf diesem Gerät.",
+    "signIn": "Anmelden",
+    "installIos": "Legen Sie die Schnellnotiz auf Ihren Home-Bildschirm: Tippen Sie auf Teilen und dann auf „Zum Home-Bildschirm“.",
+    "installAndroid": "Zum Startbildschirm hinzufügen",
+    "manifestAppDescription": "Seiten, Boards und Datenbanken, an denen Sie und Ihre KI-Agenten gemeinsam arbeiten.",
+    "manifestQuickAddName": "Remnus Schnellnotiz",
+    "manifestQuickAddShortName": "Schnellnotiz",
+    "manifestQuickAddDescription": "Eine Idee oder einen Link direkt in eine Datenbank legen.",
+    "manifestShotBoard": "Kanban-Board auf dem Handy",
+    "manifestShotPage": "Seiteneditor auf dem Handy",
+    "manifestShotDesktop": "Workspace mit Kanban-Board"
   }
 }

@@ -19,15 +19,18 @@ import PwaInstallCapture from '@/components/providers/PwaInstallCapture';
 import DesktopOpenCatcher from '@/components/features/DesktopOpenCatcher';
 import { CONSENT_COOKIE, isConsentRequired, parseConsent } from '@/lib/consent';
 import { METADATA_BASE_URL, DEFAULT_OG_IMAGE, DEFAULT_TWITTER_IMAGE } from '@/lib/metadata';
+import { manifestHref } from '@/lib/pwa/manifest';
 
-export const metadata: Metadata = {
+const baseMetadata: Metadata = {
   metadataBase: new URL(METADATA_BASE_URL),
   title: {
     default: 'Remnus',
     template: '%s | Remnus',
   },
   description: 'Remnus is the Human-Agent Collaborative Workspace — kanban boards, databases, and pages that Claude, Cursor, and any AI agent can read and write via MCP.',
-  manifest: '/manifest.json',
+  // Installed on an iPhone, the page runs under the status bar (white text on the
+  // page): the shells pad by `env(safe-area-inset-top)` and paint that band
+  // (`.safe-top` in globals.css; needs `viewportFit: 'cover'` in the root viewport).
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
@@ -53,6 +56,14 @@ export const metadata: Metadata = {
     images: [DEFAULT_TWITTER_IMAGE],
   },
 };
+
+// The manifest speaks the page's language (its name, shortcut and screenshots), so its
+// link carries the locale — the browser fetches it without cookies. /quick-add links
+// its own (src/lib/pwa/manifest.ts).
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  return { ...baseMetadata, manifest: manifestHref(locale) };
+}
 
 // Locale-level layout: providers only (intl, PostHog, consent). It is shared by ALL
 // routes under [locale] — marketing, public share pages, auth, and the in-app routes.

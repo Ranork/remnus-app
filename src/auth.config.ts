@@ -32,7 +32,10 @@ export const authConfig: NextAuthConfig = {
       const isPublicAsset =
         /\.(png|ico|svg|jpg|jpeg|webp|woff2?)$/.test(path) ||
         // PWA files fetched cookie-less by the browser — must never redirect to /login.
-        path === '/manifest.json' || path === '/sw.js' || path.startsWith('/workbox-') ||
+        // The web manifests are routes (src/lib/pwa/manifest.ts): /manifest.webmanifest,
+        // /quick-add.webmanifest, and /manifest.json rewritten to the first.
+        path === '/manifest.json' || /^\/[^/]+\.webmanifest$/.test(path) ||
+        path === '/sw.js' || path.startsWith('/workbox-') ||
         // llms.txt — fetched cookie-less by AI crawlers/agents (rewritten to /api/llms).
         path === '/llms.txt' ||
         // Raw wiki markdown (/wiki/<slug>.md, /wiki.md) — agents fetch it cookie-less
@@ -74,7 +77,12 @@ export const authConfig: NextAuthConfig = {
         cleanPath.startsWith('/api/unsubscribe') ||
         cleanPath.startsWith('/api/cron') ||
         cleanPath.startsWith('/api/webhooks/ses');
-      if (isApiAuth || isMcpRoute || isPublicAsset || isTauriEntry || isClientActivate || isOAuthApi || isWellKnown || isOAuthPage || isInstallPoll || isProjectWindowApi || isStripeWebhook || isInvite || isProspectWelcome || isHealthCheck || isDownloadProxy || isMailingPublic) return true;
+      // Quick add (home-screen capture + the Android share target): the page checks the
+      // session itself so that, signed out, it can keep what was shared on the device
+      // before sending the visitor to sign in — a long shared text would not survive the
+      // trip as a `callbackUrl` query (Auth.js keeps it in a 4 KB cookie for OAuth).
+      const isQuickAdd = cleanPath === '/quick-add';
+      if (isApiAuth || isMcpRoute || isPublicAsset || isTauriEntry || isClientActivate || isOAuthApi || isWellKnown || isOAuthPage || isInstallPoll || isProjectWindowApi || isStripeWebhook || isInvite || isProspectWelcome || isHealthCheck || isDownloadProxy || isMailingPublic || isQuickAdd) return true;
 
       // Public marketing pages (pricing, contact) are always accessible
       if (isPublicMarketingRoute) return true;

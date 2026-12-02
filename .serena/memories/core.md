@@ -39,7 +39,7 @@ src/
     api/auth/[...nextauth]/ # Auth.js HTTP handler
   auth.config.ts            # Edge-compatible Auth.js config (no DB)
   auth.ts                   # Full Auth.js config (DrizzleAdapter + callbacks)
-  proxy.ts                  # Route protection + intl middleware (Next.js 16 proxy — REPLACES middleware.ts). Whitelists /login, /client-login, /tauri-app, /api/auth/*, /api/mcp, /api/oauth/*, /.well-known/*, /share/, marketing paths, /unsubscribe, /api/unsubscribe, /api/cron, /api/webhooks/ses (mailing); matcher excludes sitemap.xml/robots.txt/manifest.json/sw.js/workbox-* (PWA files fetched cookie-less)
+  proxy.ts                  # Route protection + intl middleware (Next.js 16 proxy — REPLACES middleware.ts). Whitelists /login, /client-login, /tauri-app, /api/auth/*, /api/mcp, /api/oauth/*, /.well-known/*, /share/, marketing paths, /unsubscribe, /api/unsubscribe, /api/cron, /api/webhooks/ses (mailing); matcher excludes sitemap.xml/robots.txt/manifest.json/*.webmanifest/sw.js/workbox-* (PWA files fetched cookie-less); /quick-add is public in auth.config.ts (isQuickAdd) — the page handles signed-out itself
   components/marketing/     # Marketing/landing page components (public, no auth)
     # The site (R8.7, 2026-10-01): site/ = SiteLanding at / (Site namespace, 8 locales; .site scope reads the app role tokens; HeroStage animated app replica + Claude Code terminal; SiteSavings = measured benchmark bars + SavingsCalculator; ProductTabs with public/marketing/app-*-{dark,light}.webp). MarketingShell (pricing/download/contact/privacy/security/brand/wiki/docs) = .site + SiteNav/SiteFooter; /pricing = site/SitePricingPage. Archived, not deleted: /landing-old (LandingBridgeSwitcher) and /landing-next (next/NextLanding), still .marketing-site + Fraunces via legacyFont.ts; /landing-v3 redirects to /. Details: AGENTS.md → Marketing.
     # Design language (V2 R8, 2026-09-30): desk + one sheet, monochrome chrome, ink primary, ONE yellow `signal` accent; role tokens in globals.css @theme; primitives in components/ui/ (see mem:conventions → UI / Design, AGENTS.md → UI & Design Aesthetics). Modals = ui/dialog.tsx family (R8.5: sizes, DialogBody panel, phone bottom sheet), settings blocks ui/settings.tsx, notices = toast() from ui/toast.tsx (<Toaster/> in (app)/layout.tsx). Sign-in/setup/onboarding screens (R8.6) = components/features/auth/AuthScreen.tsx (desk + one Card: AuthCard / AuthStatus), pick-one cards = ui/radio-cards.tsx.
@@ -50,7 +50,13 @@ src/
     #   MOBILE: detects android (before linux — Android UA contains "linux") + ios (incl. iPadOS-as-Mac via maxTouchPoints);
     #   mobile primary CTA = PWA install (beforeinstallprompt when available, else anchor to #mobile-install section with
     #   iOS/Android add-to-home-screen instructions). i18n Download.pwa* keys, 8 locales.)
-    # PWA: manifest.json has real icons (public/icons/icon-{192,512}.png + maskable variants, logo at 70% on #1d1f23 bg; manifest/Capacitor/Android colours = desk #111316 since R8.7)
+    # PWA (phase 2, 2026-12-02): manifests are ROUTES — app/manifest.webmanifest/route.ts (start_url /app, share_target GET -> /quick-add, "Quick add" shortcut)
+    #   + app/quick-add.webmanifest/route.ts (second installable app, scope /quick-add), both built by lib/pwa/manifest.ts, localized via
+    #   ?locale= (manifestHref) / Accept-Language, words in the QuickAdd namespace; public/manifest.json deleted, next.config rewrites
+    #   /manifest.json -> /manifest.webmanifest. Quick add page = app/[locale]/quick-add/ (QuickAddForm, QuickAddSignedOut), store
+    #   lib/quickAddStore.ts (draft + outbox in localStorage), text rules lib/quickAddText.ts, action actions/quickAdd.ts (result union),
+    #   service services/quickAdd.ts (targets + idempotent capture by device row id). Mobile rules: AGENTS.md -> PWA phase 2, mem:conventions.
+    # PWA icons: the app manifest has real icons (public/icons/icon-{192,512}.png + maskable variants, logo at 70% on #1d1f23 bg; manifest/Capacitor/Android colours = desk #111316 since R8.7)
     #   + apple-touch-icon.png (180x180) + screenshots (public/screenshots/: 2 narrow 390x844 + 1 wide 1280x800, R8 UI recaptured 2026-10-01, demo
     #   workspace captures — Chrome rich install UI). PwaInstallCapture (components/providers, mounted in [locale]/layout.tsx)
     #   stashes the one-shot beforeinstallprompt into src/lib/pwa/installPrompt.ts store (useSyncExternalStore +
@@ -62,7 +68,7 @@ src/
     #   - LandingFooter Company col "Mobile app" link -> /download#mobile-install (Landing.bridgeFooterCompanyMobileApp)
     #   - PwaInstallNudge (features/, mounted in (app)/layout.tsx for non-demo): one-time toast for mobile-browser users
     #     ~30s into session, coarse-pointer only, flag localStorage['remnus_pwa_nudge_done']; native prompt or modal.
-    #   GOTCHA: manifest.json/sw.js/workbox-* are excluded in BOTH proxy.ts matcher AND auth.config.ts isPublicAsset —
+    #   GOTCHA: manifest.json/*.webmanifest/sw.js/workbox-* are excluded in BOTH proxy.ts matcher AND auth.config.ts isPublicAsset —
     #   browser fetches them cookie-less; without the exclusions they bounced to /login and PWA install was broken.
   components/features/      # All feature React components (see mem:conventions)
     # Admin landing traffic: AdminTrafficSources tabs = Sources/Daily/Weekly/Monthly. Range selectors are Daily 30/90/365 days, Weekly 12/26/52 weeks, Monthly 12/24/36 months; the selected range is kept per granularity. getTrafficTrend returns zero-filled maximum windows (365 days / 52 weeks / 36 months) once and the client slices them instantly. TrafficTrendChart defaults to a smoothed line chart with bar view still optional and width-aware X-axis label sampling.

@@ -16,6 +16,7 @@ import {
 import { useMembers } from './MembersContext';
 import { OptionChip, StatusChip, UserAvatar } from './PropertyTags';
 import { MENU_EMPTY, MENU_LABEL } from './editor/menuStyles';
+import { isCoarsePointer } from '@/lib/touch';
 
 /**
  * The one picker for a select, multi-select, status or person value — the table cell
@@ -36,7 +37,7 @@ const EMPTY = '\u0000empty';
 const CREATE = '\u0000create:';
 
 const ITEM_CLASS =
-  'flex w-full cursor-pointer items-center gap-2.5 rounded-control px-2 py-1.5 text-left text-ui text-fg-2 outline-none select-none data-highlighted:bg-hover data-highlighted:text-fg';
+  'flex w-full cursor-pointer items-center gap-2.5 rounded-control px-2 py-1.5 pointer-coarse:min-h-11 text-left text-ui text-fg-2 outline-none select-none data-highlighted:bg-hover data-highlighted:text-fg';
 
 export function PropertyValuePicker({
   column,
@@ -207,9 +208,11 @@ export function PropertyValuePicker({
         <Combobox.Positioner className="isolate z-9999 outline-none" sideOffset={4} align="start">
           <Combobox.Popup className="flex max-h-(--available-height) w-max min-w-56 max-w-[min(20rem,var(--available-width))] origin-(--transform-origin) flex-col rounded-surface bg-float p-1 text-fg shadow-float outline-none animate-scale-in">
             {/* The popup only mounts while open, so autoFocus lands the caret here on
-                every open — including a cell editor that mounts already open. */}
+                every open — including a cell editor that mounts already open. Not on a
+                touch screen: there the caret brings up the keyboard over the options,
+                and picking one is a tap (the field is still there to search). */}
             <Combobox.Input
-              autoFocus
+              autoFocus={!isCoarsePointer()}
               placeholder={searchPlaceholder}
               className="mb-1 h-8 w-full shrink-0 rounded-control bg-sheet px-2.5 text-ui text-fg outline-none shadow-[inset_0_0_0_1px_var(--color-line)] placeholder:text-fg-4 focus:shadow-[inset_0_0_0_1px_var(--color-focus)]"
             />

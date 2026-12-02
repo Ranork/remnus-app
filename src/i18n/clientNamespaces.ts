@@ -18,6 +18,7 @@ export const CLIENT_NAMESPACES = {
   'landing-old': ['Download'],
   login: ['Auth'],
   oauth: ['OAuthAuthorize'],
+  'quick-add': ['QuickAdd'],
   share: ['Database', 'Editor', 'Graph', 'IconPicker', 'Landing.bridgePricing*', 'Landing.nav*', 'Page', 'Sharing', 'Templates', 'Updater', 'UserSettings', 'Workspace', 'WorkspaceSettings'],
 } as const;
 

@@ -36,6 +36,9 @@ const nextConfig: NextConfig = {
     return [
       { source: '/llms.txt', destination: '/api/llms' },
       { source: '/wiki/:slug*\\.md', destination: '/api/wiki-md/:slug*' },
+      // The web manifest is a per-locale route now (src/lib/pwa/manifest.ts); an install
+      // that still points at the old static file gets the same manifest.
+      { source: '/manifest.json', destination: '/manifest.webmanifest' },
     ];
   },
   // Baseline security headers (R10). Deliberately conservative — only headers that

@@ -1,15 +1,16 @@
 'use client';
 
-import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDateValue } from '@/lib/types/properties';
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, GripVertical, Trash2, Calendar as CalendarIcon, Plus, Copy, ArrowUpRight, Maximize2, Link2, Repeat, Unlink } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, GripVertical, Trash2, Calendar as CalendarIcon, Plus, Copy, ArrowUpRight, Maximize2, Link2, Repeat, Unlink, MoreHorizontal } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useContextMenu, type MenuItem } from './ContextMenu';
+import CalendarAgenda, { type AgendaDay } from './CalendarAgenda';
 import PageIcon from './PageIcon';
 import { IconPicker } from './lazyDialogs';
 import AgentEditBadge from './AgentEditBadge';
@@ -118,6 +119,25 @@ const getWeekDays = (date: Date, firstDayOfWeek: 'sunday' | 'monday') => {
   }
   return days;
 };
+
+/** Every day of `date`'s month — the phone's agenda lists the month itself, not the grid's
+ *  rolling six weeks. */
+const getMonthAgendaDates = (date: Date) => {
+  const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  return Array.from({ length: last }, (_, i) => new Date(date.getFullYear(), date.getMonth(), i + 1));
+};
+
+// Below `sm` (a phone) the calendar is an agenda list (CalendarAgenda); a tablet keeps the
+// grid. Read with useSyncExternalStore so the first client render already knows.
+const PHONE_QUERY = '(max-width: 639px)';
+function subscribePhone(onChange: () => void) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+  const mql = window.matchMedia(PHONE_QUERY);
+  mql.addEventListener('change', onChange);
+  return () => mql.removeEventListener('change', onChange);
+}
+const getPhoneSnapshot = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(PHONE_QUERY).matches;
+const getPhoneServerSnapshot = () => false;
 
 /** "septiembre de 2026" → "Septiembre de 2026": a heading starts with a capital in every locale. */
 const sentenceCase = (text: string, locale: string) =>
@@ -281,9 +301,71 @@ export default function CalendarView({
     ? schema.find((c) => c.id === cardAppearance.tintCol && isColorColumn(c))
     : undefined;
 
+  // A card's property lines (the view's "Card properties"), shared by the month grid and
+  // the phone's agenda list.
+  const renderCardProperties = (page: any) =>
+    propsToShow.map((c) => {
+      const val = page.properties[c.id];
+      const isEmpty =
+        val === undefined ||
+        val === null ||
+        val === '' ||
+        (Array.isArray(val) && val.length === 0);
+      // An unticked checkbox is a value too ("not done"), but on a
+      // card it only adds noise — show it only once ticked.
+      const isUnchecked = c.type === 'checkbox' && !(val === true || val === 'true');
+      if (isEmpty || isUnchecked) return null;
+
+      let display: React.ReactNode;
+      if (c.type === 'select' && typeof val === 'string') {
+        display = <OptionChip value={val} options={c.options} dense />;
+      } else if (c.type === 'status' && typeof val === 'string') {
+        display = <StatusChip value={val} options={c.options} iconSize={11} dense />;
+      } else if (c.type === 'user' || c.type === 'multi_user') {
+        display = <UserAvatarStack value={val} currentUserId={currentUserId} size={18} />;
+      } else if (c.type === 'multi_select' && Array.isArray(val)) {
+        display = (
+          <span className={`flex gap-1 ${propertyTextClamp === 'wrap' ? 'flex-wrap' : 'flex-nowrap overflow-hidden'}`}>
+            {val.map((optVal: string) => <OptionChip key={optVal} value={optVal} options={c.options} dense />)}
+          </span>
+        );
+      } else if ((c.type === 'date' || c.type === 'datetime') && val) {
+        display = (
+          <span className={`text-fg-2 ${textClass}`}>
+            {formatDateValue(val, c.type as 'date' | 'datetime', c.dateFormat, locale)}
+          </span>
+        );
+      } else if (c.type === 'checkbox') {
+        display = <Checkbox size="sm" checked readOnly aria-label={c.name} className="cursor-default" />;
+      } else {
+        display = (
+          <span className={`text-fg-2 ${textClass}`}>{String(val)}</span>
+        );
+      }
+
+      return (
+        <div
+          key={c.id}
+          className={`flex min-w-0 gap-1.5 text-2xs leading-relaxed ${propertyTextClamp === 'wrap' ? 'items-start' : 'items-center'}`}
+        >
+          {showPropertyLabels && (
+            <span className="shrink-0 text-fg-3">{c.name}</span>
+          )}
+          {display}
+        </div>
+      );
+    });
+
   const days = useMemo(() => {
     return viewMode === 'month' ? getMonthDays(currentDate, firstDayOfWeek) : getWeekDays(currentDate, firstDayOfWeek);
   }, [currentDate, viewMode, firstDayOfWeek]);
+
+  const isPhone = useSyncExternalStore(subscribePhone, getPhoneSnapshot, getPhoneServerSnapshot);
+  // The agenda's days: the whole month (the grid shows a rolling six weeks), or the week.
+  const agendaDates = useMemo(
+    () => (viewMode === 'month' ? getMonthAgendaDates(currentDate) : days.map((d) => d.date)),
+    [viewMode, currentDate, days],
+  );
 
   // ── Recurrence: load rules + extend materialization to the visible window ──
   //
@@ -291,7 +373,12 @@ export default function CalendarView({
   // all: paging the calendar forward past the horizon simply extends it, and
   // the unique (series_id, occurrence_date) index keeps that idempotent. The
   // parent only re-fetches when rows were actually created.
-  const windowEnd = days.length > 0 ? formatYYYYMMDD(days[days.length - 1].date) : null;
+  // On a phone the month's last day can fall after the grid's window (the agenda lists the
+  // whole month), so the later of the two ends the top-up.
+  const lastShown = [days[days.length - 1]?.date, isPhone ? agendaDates[agendaDates.length - 1] : undefined]
+    .filter((d): d is Date => !!d)
+    .reduce<Date | null>((latest, d) => (!latest || d > latest ? d : latest), null);
+  const windowEnd = lastShown ? formatYYYYMMDD(lastShown) : null;
 
   useEffect(() => {
     if (!database?.id || !windowEnd) return;
@@ -424,6 +511,70 @@ export default function CalendarView({
   }
 
   const todayStr = formatYYYYMMDD(new Date());
+
+  const agendaDays: AgendaDay[] = isPhone
+    ? agendaDates.map((date) => ({ date, dayStr: formatYYYYMMDD(date), pages: getPagesForDay(date) }))
+    : [];
+  // A card in the phone's agenda: the board's card look with room for the whole title and
+  // its properties; a tap opens it, "⋯" (or a long press) brings up the card menu.
+  const renderAgendaCard = (page: any) => {
+    const markValue = markColumn ? page.properties[markColumn.id] : undefined;
+    const icon = page.icon || defaultPageIcon;
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => onCardClick(page.id)}
+        onKeyDown={(e) => {
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            onCardClick(page.id);
+          }
+        }}
+        onContextMenu={(e) => cardMenu.open(e, buildCardMenu(page.id))}
+        className="relative flex min-h-11 cursor-pointer items-start gap-2 rounded-control bg-raised py-2 pl-3 pr-1 shadow-[inset_0_0_0_1px_var(--card-edge,var(--color-line))] select-none active:shadow-[inset_0_0_0_1px_var(--card-edge-strong,var(--color-line-strong))]"
+        style={tintColumn ? cardTintStyle(tintColumn, page.properties[tintColumn.id]) : undefined}
+      >
+        {markColumn && markAsAccent && (
+          <CardAccent column={markColumn} value={markValue} side={cardAppearance!.accentSide} size="sm" />
+        )}
+        <div className={`min-w-0 flex-1 py-1 ${markColumn && markAsAccent && hasAccentValue(markValue) ? ACCENT_ROOM[cardAppearance!.accentSide] : ''}`}>
+          <div className="flex items-start gap-2 text-sm font-medium leading-snug text-fg">
+            {markColumn && !markAsAccent && (
+              <span className="flex h-[1lh] items-center"><MarkDot column={markColumn} value={markValue} /></span>
+            )}
+            {icon && (
+              <span className="flex h-[1lh] shrink-0 items-center">
+                <PageIcon icon={icon} iconColor={page.iconColor || defaultPageIconColor} size={15} fallbackType="page" />
+              </span>
+            )}
+            <span className="min-w-0 wrap-break-word">{page.properties['title'] || tPage('untitled')}</span>
+            <span className="flex h-[1lh] shrink-0 items-center">
+              <RecurringBadge
+                seriesId={page.seriesId}
+                detached={page.seriesDetached}
+                rule={page.seriesId ? seriesRules[page.seriesId] : null}
+              />
+            </span>
+          </div>
+          <div className="flex flex-col gap-1 pt-1.5 empty:hidden">{renderCardProperties(page)}</div>
+        </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            cardMenu.open(e, buildCardMenu(page.id));
+          }}
+          aria-label={t('cardOptions')}
+          title={t('cardOptions')}
+          className="flex size-11 -my-1.5 shrink-0 cursor-pointer items-center justify-center rounded-control text-fg-3 transition-colors hover:bg-hover hover:text-fg"
+        >
+          <MoreHorizontal size={18} />
+        </button>
+      </div>
+    );
+  };
+
   const prevLabel = viewMode === 'month' ? t('calendarPrevMonth') : t('calendarPrevWeek');
   const nextLabel = viewMode === 'month' ? t('calendarNextMonth') : t('calendarNextWeek');
 
@@ -433,15 +584,15 @@ export default function CalendarView({
       <div className="flex items-center justify-between gap-3 pb-3 mb-2 shrink-0 select-none">
         <div className="flex items-center gap-1">
           <Tooltip content={prevLabel}>
-            <Button variant="ghost" size="icon-sm" onClick={handlePrev} aria-label={prevLabel}>
+            <Button variant="ghost" size="icon-sm" onClick={handlePrev} aria-label={prevLabel} className="pointer-coarse:size-11">
               <ChevronLeft />
             </Button>
           </Tooltip>
-          <Button variant="secondary" size="sm" onClick={handleToday}>
+          <Button variant="secondary" size="sm" onClick={handleToday} className="pointer-coarse:h-11 pointer-coarse:px-3.5">
             {t('today')}
           </Button>
           <Tooltip content={nextLabel}>
-            <Button variant="ghost" size="icon-sm" onClick={handleNext} aria-label={nextLabel}>
+            <Button variant="ghost" size="icon-sm" onClick={handleNext} aria-label={nextLabel} className="pointer-coarse:size-11">
               <ChevronRight />
             </Button>
           </Tooltip>
@@ -465,6 +616,17 @@ export default function CalendarView({
           weekday row + grid scroll horizontally together; desktop is unchanged.
           This wrapper is also the vertical scroll container so the weekday row
           can stay sticky to its top while the grid scrolls under it. */}
+      {isPhone ? (
+        <CalendarAgenda
+          days={agendaDays}
+          todayStr={todayStr}
+          locale={locale}
+          todayLabel={t('today')}
+          addLabel={t('calendarAddToDay')}
+          onCreate={onCreatePage ? (dayStr) => onCreatePage({ [dateCol]: dayStr }) : undefined}
+          renderCard={renderAgendaCard}
+        />
+      ) : (
       <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-auto">
       <div className="min-w-170 lg:min-w-0">
       {/* Weekdays names row — sticky so it never scrolls out of view */}
@@ -575,11 +737,12 @@ export default function CalendarView({
                       a button inside has focus) the day's actions take its place. */}
                   <div className="relative flex h-6 shrink-0 items-center justify-end">
                     {dayPages.length > 0 && (
-                      <span className="px-1 text-2xs text-fg-4 tabular-nums group-hover/day:invisible group-focus-within/day:invisible">
+                      <span className="px-1 text-2xs text-fg-4 tabular-nums group-hover/day:invisible group-focus-within/day:invisible pointer-coarse:invisible">
                         {dayPages.length}
                       </span>
                     )}
-                    <div className="absolute inset-y-0 right-0 flex items-center gap-0.5 opacity-0 transition-opacity group-hover/day:opacity-100 focus-within:opacity-100">
+                    {/* No hover on a touch screen: there the actions are always shown. */}
+                    <div className="absolute inset-y-0 right-0 flex items-center gap-0.5 opacity-0 transition-opacity group-hover/day:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
                       {dayPages.length > 0 && !readOnly && (
                         <button
                           type="button"
@@ -775,57 +938,7 @@ export default function CalendarView({
                       <div className={`grid transition-[grid-template-rows] duration-200 ease-out ${page.cardCollapsed ? 'grid-rows-[0fr] group-hover:grid-rows-[1fr]' : 'grid-rows-[1fr]'}`}>
                       <div className="overflow-hidden">
                       <div className="flex flex-col gap-1 pt-1.5 select-none">
-                        {propsToShow.map((c) => {
-                            const val = page.properties[c.id];
-                            const isEmpty =
-                              val === undefined ||
-                              val === null ||
-                              val === '' ||
-                              (Array.isArray(val) && val.length === 0);
-                            // An unticked checkbox is a value too ("not done"), but on a
-                            // card it only adds noise — show it only once ticked.
-                            const isUnchecked = c.type === 'checkbox' && !(val === true || val === 'true');
-                            if (isEmpty || isUnchecked) return null;
-
-                            let display: React.ReactNode;
-                            if (c.type === 'select' && typeof val === 'string') {
-                              display = <OptionChip value={val} options={c.options} dense />;
-                            } else if (c.type === 'status' && typeof val === 'string') {
-                              display = <StatusChip value={val} options={c.options} iconSize={11} dense />;
-                            } else if (c.type === 'user' || c.type === 'multi_user') {
-                              display = <UserAvatarStack value={val} currentUserId={currentUserId} size={18} />;
-                            } else if (c.type === 'multi_select' && Array.isArray(val)) {
-                              display = (
-                                <span className={`flex gap-1 ${propertyTextClamp === 'wrap' ? 'flex-wrap' : 'flex-nowrap overflow-hidden'}`}>
-                                  {val.map((optVal: string) => <OptionChip key={optVal} value={optVal} options={c.options} dense />)}
-                                </span>
-                              );
-                            } else if ((c.type === 'date' || c.type === 'datetime') && val) {
-                              display = (
-                                <span className={`text-fg-2 ${textClass}`}>
-                                  {formatDateValue(val, c.type as 'date' | 'datetime', c.dateFormat, locale)}
-                                </span>
-                              );
-                            } else if (c.type === 'checkbox') {
-                              display = <Checkbox size="sm" checked readOnly aria-label={c.name} className="cursor-default" />;
-                            } else {
-                              display = (
-                                <span className={`text-fg-2 ${textClass}`}>{String(val)}</span>
-                              );
-                            }
-
-                            return (
-                              <div
-                                key={c.id}
-                                className={`flex min-w-0 gap-1.5 text-2xs leading-relaxed ${propertyTextClamp === 'wrap' ? 'items-start' : 'items-center'}`}
-                              >
-                                {showPropertyLabels && (
-                                  <span className="shrink-0 text-fg-3">{c.name}</span>
-                                )}
-                                {display}
-                              </div>
-                            );
-                          })}
+                        {renderCardProperties(page)}
                       </div>
                       </div>
                       </div>
@@ -842,6 +955,7 @@ export default function CalendarView({
       </div>
       </div>
       </div>
+      )}
       {confirmDeleteId && (
         <ConfirmDialog
           title={t('deletePageConfirm')}

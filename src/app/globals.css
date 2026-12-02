@@ -1886,3 +1886,65 @@ body.resize-drag-active * {
   background: var(--color-sheet);
   box-shadow: 0 0 0 2px var(--color-signal), 0 2px 6px -2px var(--elev-shade-deep);
 }
+
+/* ── Phones: safe areas, the on-screen keyboard and touch sizes (Mobile PWA phase 2) ──
+   Everything here is for touch screens / notched phones only; a mouse-driven desktop
+   computes the same layout as before (the insets are 0 there, `pointer: coarse` false). */
+
+/* The bottom nav's height below `lg`: 56px plus the iPhone home-bar inset, and 0 while the
+   on-screen keyboard is up, when the nav and the floating buttons step aside
+   (`.hide-with-keyboard`; MobileNavWrapper sets `data-keyboard` from visualViewport).
+   Whatever sits above the nav (float buttons, toasts, sheets) offsets by it. */
+:root {
+  --mobile-nav-h: calc(3.5rem + env(safe-area-inset-bottom));
+}
+html[data-keyboard="open"] {
+  --mobile-nav-h: 0px;
+}
+html[data-keyboard="open"] .hide-with-keyboard {
+  display: none;
+}
+
+@layer components {
+  /* Installed on an iPhone the page runs under the status bar (`black-translucent`,
+     white text): a shell pads by the top inset and paints that band — the desk colour
+     on the dark themes, ink on the light one so the clock stays readable. 0 elsewhere. */
+  .safe-top {
+    border-top: env(safe-area-inset-top) solid var(--color-desk);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  [data-theme="catppuccin"] .safe-top {
+    border-top-color: var(--color-neutral-50);
+  }
+}
+
+@media (pointer: coarse) {
+  /* iOS zooms the page into any text field under 16px when it takes focus. On a touch
+     screen the dense field sizes become 16px; a field already larger keeps its size. */
+  :is(input, textarea, select):is(.text-2xs, .text-xs, .text-ui, .text-sm) {
+    font-size: 16px;
+  }
+  @layer base {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="hidden"]),
+    textarea,
+    select {
+      font-size: 16px;
+    }
+  }
+
+  /* A task's box: bigger, with a finger-sized hit area reaching up, down and left (not
+     right, where a tap means "put the caret in the text"). */
+  .prose-editor ul[data-type="taskList"] li > label {
+    position: relative;
+  }
+  .prose-editor ul[data-type="taskList"] li > label::after {
+    content: '';
+    position: absolute;
+    inset: -0.75rem 0 -0.75rem -0.75rem;
+  }
+  .prose-editor ul[data-type="taskList"] li > label input[type="checkbox"] {
+    width: 1.25em;
+    height: 1.25em;
+  }
+}

@@ -1527,7 +1527,7 @@ export default function WorkspaceSidebar({
             className={`fixed inset-0 z-250 sm:hidden transition-opacity duration-200 ${openMenuItemId ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
             onClick={() => setOpenMenuItemId(null)}
           />
-          <div ref={mobileMenuRef} className={`fixed inset-x-0 bottom-14 z-250 sm:hidden bg-float rounded-t-2xl shadow-modal transition-transform duration-200 ease-in-out ${openMenuItemId ? 'translate-y-0' : 'translate-y-full'}`}>
+          <div ref={mobileMenuRef} className={`fixed inset-x-0 bottom-(--mobile-nav-h) z-250 sm:hidden bg-float rounded-t-2xl shadow-modal transition-transform duration-200 ease-in-out ${openMenuItemId ? 'translate-y-0' : 'translate-y-full'}`}>
             <div className="flex justify-center pt-2.5 pb-1 shrink-0">
               <div className="w-8 h-1 rounded-full bg-line-strong" />
             </div>

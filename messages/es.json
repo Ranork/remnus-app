@@ -943,7 +943,8 @@
     "bulkMoveConfirm": "Mover",
     "bulkMoveMismatch": "A esa base de datos le faltan estas columnas o las tiene con otro tipo: {columns}. No se movió nada.",
     "bulkMoved": "{count, plural, one {# fila movida a {database}} other {# filas movidas a {database}}}",
-    "bulkFailed": "Algo salió mal. Inténtalo de nuevo."
+    "bulkFailed": "Algo salió mal. Inténtalo de nuevo.",
+    "cardOptions": "Opciones de la tarjeta"
   },
   "Dashboard": {
     "deleteDashboard": "Eliminar panel",
@@ -1361,7 +1362,12 @@
     "close": "Cerrar",
     "workspace": "Espacio de trabajo",
     "user": "Usuario",
-    "signOut": "Cerrar sesión"
+    "signOut": "Cerrar sesión",
+    "quickAdd": "Nota rápida",
+    "newOffline": "Sin conexión",
+    "newOfflineHint": "Para añadir una fila hace falta conexión. Nota rápida guarda tu nota en este dispositivo hasta que vuelvas a estar en línea.",
+    "newFailed": "No se pudo añadir la fila",
+    "newFailedHint": "Algo salió mal. Inténtalo de nuevo en un momento."
   },
   "Landing": {
     "navHome": "Inicio",
@@ -2739,5 +2745,49 @@
       "blog": "Blog",
       "company": "Empresa"
     }
+  },
+  "QuickAdd": {
+    "pageTitle": "Nota rápida",
+    "heading": "Nota rápida",
+    "lead": "La primera línea es el título; el resto va en la página.",
+    "openApp": "Abrir la app",
+    "textLabel": "Tu nota",
+    "placeholder": "Una idea, un enlace, una nota…",
+    "databaseLabel": "Base de datos",
+    "databasePlaceholder": "Elige una base de datos",
+    "save": "Guardar",
+    "savedTitle": "Guardado en {database}",
+    "open": "Abrir",
+    "chooseDatabase": "Elige la base de datos donde añadirla.",
+    "emptyText": "Escribe algo primero.",
+    "offlineTitle": "Sin conexión",
+    "offlineBody": "Tu nota se queda en este dispositivo y se guarda en cuanto vuelvas a tener conexión.",
+    "failedTitle": "Aún no se ha guardado",
+    "failedBody": "Tu nota se queda en este dispositivo. Se guardará cuando vuelva la conexión, o inténtalo de nuevo ahora.",
+    "outboxTitle": "{count, plural, one {# nota sin guardar} other {# notas sin guardar}}",
+    "outboxWaiting": "Esperando conexión",
+    "outboxViewOnly": "Solo puedes ver esta base de datos",
+    "outboxNotFound": "Esta base de datos ya no existe o ya no se comparte contigo",
+    "outboxConflict": "No se pudo guardar esta nota",
+    "retry": "Reintentar",
+    "edit": "Editar",
+    "discard": "Descartar",
+    "cancel": "Cancelar",
+    "discardConfirmTitle": "¿Descartar esta nota?",
+    "discardConfirmBody": "No está guardada en ningún sitio, así que se perderá.",
+    "editBusy": "Guarda o borra primero la nota que estás escribiendo.",
+    "noTargetsTitle": "Aún no hay dónde añadir",
+    "noTargetsBody": "Nota rápida guarda tu nota en una base de datos. Crea una en la app o pide al propietario del espacio de trabajo permiso para editar.",
+    "signingIn": "Inicia sesión para guardar tu nota. Mientras tanto, se queda en este dispositivo.",
+    "signIn": "Iniciar sesión",
+    "installIos": "Pon Nota rápida en tu pantalla de inicio: toca Compartir y luego “Añadir a pantalla de inicio”.",
+    "installAndroid": "Añadir a la pantalla de inicio",
+    "manifestAppDescription": "Páginas, tableros y bases de datos en los que trabajas junto a tus agentes de IA.",
+    "manifestQuickAddName": "Remnus Nota rápida",
+    "manifestQuickAddShortName": "Nota rápida",
+    "manifestQuickAddDescription": "Guarda una idea o un enlace directamente en una base de datos.",
+    "manifestShotBoard": "Tablero Kanban en el móvil",
+    "manifestShotPage": "Editor de páginas en el móvil",
+    "manifestShotDesktop": "Espacio de trabajo con tablero Kanban"
   }
 }

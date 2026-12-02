@@ -13,7 +13,7 @@ export const MENU_SURFACE = 'rounded-surface bg-float p-1 text-fg shadow-float';
 /** A menu row. `active` is the keyboard highlight or the current choice. */
 export function menuItem(active = false, danger = false) {
   return cn(
-    'flex w-full cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-ui transition-colors select-none',
+    'flex w-full cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-1.5 pointer-coarse:min-h-11 text-left text-ui transition-colors select-none',
     danger
       ? 'text-red-400 hover:bg-red-500/12'
       : active

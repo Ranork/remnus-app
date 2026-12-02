@@ -1426,6 +1426,8 @@ export async function bulkUpdatePages(
 export async function createPageInWorkspace(
   workspaceId: string,
   input: {
+    /** A database row's id chosen by the caller (quick add retries with the same one). */
+    id?: string;
     title: string;
     content?: string;
     parentId?: string;
@@ -1448,7 +1450,7 @@ export async function createPageInWorkspace(
 
     const resolvedProps = input.properties ? resolvePropertiesWithSchema(schema, input.properties) : {};
 
-    const id = crypto.randomUUID();
+    const id = input.id ?? crypto.randomUUID();
     const now = new Date();
     await db.insert(pages).values({
       id,

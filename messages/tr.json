@@ -943,7 +943,8 @@
     "bulkMoveConfirm": "Taşı",
     "bulkMoveMismatch": "Bu veritabanında şu sütunlar yok ya da farklı türde: {columns}. Hiçbir şey taşınmadı.",
     "bulkMoved": "{count} satır {database} içine taşındı",
-    "bulkFailed": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+    "bulkFailed": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
+    "cardOptions": "Kart seçenekleri"
   },
   "Dashboard": {
     "deleteDashboard": "Panoyu sil",
@@ -1382,7 +1383,12 @@
     "close": "Kapat",
     "workspace": "Çalışma Alanı",
     "user": "Kullanıcı",
-    "signOut": "Çıkış Yap"
+    "signOut": "Çıkış Yap",
+    "quickAdd": "Hızlı ekle",
+    "newOffline": "Bağlantı yok",
+    "newOfflineHint": "Satır eklemek için bağlantı gerekiyor. Hızlı ekle, bağlantı gelene kadar notunuzu bu cihazda tutar.",
+    "newFailed": "Satır eklenemedi",
+    "newFailedHint": "Bir şeyler ters gitti. Biraz sonra yeniden deneyin."
   },
   "Landing": {
     "navHome": "Ana Sayfa",
@@ -3064,5 +3070,49 @@
       "calcMoney": "her ay cebinizde kalır",
       "calcNote": "Yukarıda ölçülen oturum, sizin oturum sayınız ve seçtiğiniz fiyatla çarpılır. Kendi çalışma alanınızda sonuç farklı olur."
     }
+  },
+  "QuickAdd": {
+    "pageTitle": "Hızlı ekle",
+    "heading": "Hızlı ekle",
+    "lead": "İlk satır başlık olur, gerisi sayfaya yazılır.",
+    "openApp": "Uygulamayı aç",
+    "textLabel": "Notunuz",
+    "placeholder": "Bir fikir, bir link, bir not…",
+    "databaseLabel": "Veritabanı",
+    "databasePlaceholder": "Bir veritabanı seçin",
+    "save": "Kaydet",
+    "savedTitle": "{database} içine kaydedildi",
+    "open": "Aç",
+    "chooseDatabase": "Eklenecek veritabanını seçin.",
+    "emptyText": "Önce bir şey yazın.",
+    "offlineTitle": "Bağlantı yok",
+    "offlineBody": "Notunuz bu cihazda duruyor; bağlantı gelir gelmez kaydedilecek.",
+    "failedTitle": "Henüz kaydedilemedi",
+    "failedBody": "Notunuz bu cihazda duruyor. Bağlantı gelince kaydedilecek ya da şimdi yeniden deneyin.",
+    "outboxTitle": "{count, plural, one {# not henüz kaydedilmedi} other {# not henüz kaydedilmedi}}",
+    "outboxWaiting": "Bağlantı bekleniyor",
+    "outboxViewOnly": "Bu veritabanını yalnızca görüntüleyebiliyorsunuz",
+    "outboxNotFound": "Bu veritabanı silinmiş ya da artık sizinle paylaşılmıyor",
+    "outboxConflict": "Bu not kaydedilemedi",
+    "retry": "Yeniden dene",
+    "edit": "Düzenle",
+    "discard": "Sil",
+    "cancel": "Vazgeç",
+    "discardConfirmTitle": "Bu not silinsin mi?",
+    "discardConfirmBody": "Hiçbir yere kaydedilmedi, silerseniz geri gelmez.",
+    "editBusy": "Önce yazdığınız notu kaydedin ya da temizleyin.",
+    "noTargetsTitle": "Eklenecek bir yer yok",
+    "noTargetsBody": "Hızlı ekle notunuzu bir veritabanına koyar. Uygulamada bir veritabanı oluşturun ya da çalışma alanının sahibinden düzenleme izni isteyin.",
+    "signingIn": "Notunuzu kaydetmek için giriş yapın. O zamana kadar bu cihazda duruyor.",
+    "signIn": "Giriş yap",
+    "installIos": "Hızlı ekle’yi ana ekranınıza koyun: Paylaş’a, ardından “Ana Ekrana Ekle”ye dokunun.",
+    "installAndroid": "Ana ekrana ekle",
+    "manifestAppDescription": "Sizin ve AI ajanlarınızın birlikte çalıştığı sayfalar, panolar ve veritabanları.",
+    "manifestQuickAddName": "Remnus Hızlı ekle",
+    "manifestQuickAddShortName": "Hızlı ekle",
+    "manifestQuickAddDescription": "Bir fikri ya da linki doğrudan bir veritabanına ekleyin.",
+    "manifestShotBoard": "Telefonda Kanban panosu",
+    "manifestShotPage": "Telefonda sayfa düzenleyici",
+    "manifestShotDesktop": "Kanban panolu çalışma alanı"
   }
 }

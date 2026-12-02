@@ -247,7 +247,8 @@ export default function CommentsThread({
                         onClick={() => setConfirmDeleteId(c.id)}
                         title={t('delete')}
                         aria-label={t('delete')}
-                        className="opacity-0 group-hover:opacity-100 hover:bg-red-500/12 hover:text-red-400 focus-visible:opacity-100"
+                        // No hover on a touch screen: there it is always visible, finger-sized.
+                        className="opacity-0 group-hover:opacity-100 hover:bg-red-500/12 hover:text-red-400 focus-visible:opacity-100 pointer-coarse:size-11 pointer-coarse:opacity-100"
                       >
                         <Trash2 />
                       </Button>
@@ -282,6 +283,7 @@ export default function CommentsThread({
                     <Button
                       variant="primary"
                       size="sm"
+                      className="pointer-coarse:h-11 pointer-coarse:px-4 pointer-coarse:text-sm"
                       // Stops the button from stealing focus (which would blur the
                       // textarea) so the box stays open after posting, ready for
                       // the next comment, the same way Enter/Cmd+Enter already does.
@@ -298,7 +300,7 @@ export default function CommentsThread({
                 <button
                   type="button"
                   onClick={() => setComposeFocused(true)}
-                  className={cn(fieldClass, 'flex h-9 cursor-text items-center px-3 text-left text-sm text-fg-4')}
+                  className={cn(fieldClass, 'flex h-9 pointer-coarse:h-11 cursor-text items-center px-3 text-left text-sm text-fg-4')}
                 >
                   {t('placeholder')}
                 </button>

@@ -943,7 +943,8 @@
     "bulkMoveConfirm": "Move",
     "bulkMoveMismatch": "That database is missing these columns, or has them with a different type: {columns}. Nothing was moved.",
     "bulkMoved": "{count, plural, one {# row moved to {database}} other {# rows moved to {database}}}",
-    "bulkFailed": "Something went wrong. Please try again."
+    "bulkFailed": "Something went wrong. Please try again.",
+    "cardOptions": "Card options"
   },
   "Dashboard": {
     "deleteDashboard": "Delete dashboard",
@@ -1382,7 +1383,12 @@
     "close": "Close",
     "workspace": "Workspace",
     "user": "User",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "quickAdd": "Quick add",
+    "newOffline": "You're offline",
+    "newOfflineHint": "Adding a row needs a connection. Quick add keeps a note on this device until you're back online.",
+    "newFailed": "Couldn't add the row",
+    "newFailedHint": "Something went wrong. Try again in a moment."
   },
   "Landing": {
     "navHome": "Home",
@@ -3064,5 +3070,49 @@
       "calcMoney": "saved every month",
       "calcNote": "The measured session above, times your sessions and the price you pick. Your workspace will differ."
     }
+  },
+  "QuickAdd": {
+    "pageTitle": "Quick add",
+    "heading": "Quick add",
+    "lead": "The first line becomes the title, the rest goes in the page.",
+    "openApp": "Open the app",
+    "textLabel": "Your note",
+    "placeholder": "An idea, a link, a note…",
+    "databaseLabel": "Database",
+    "databasePlaceholder": "Choose a database",
+    "save": "Save",
+    "savedTitle": "Saved to {database}",
+    "open": "Open",
+    "chooseDatabase": "Choose the database to add it to.",
+    "emptyText": "Write something first.",
+    "offlineTitle": "You're offline",
+    "offlineBody": "Your note is kept on this device and saved as soon as you're back online.",
+    "failedTitle": "Couldn't save yet",
+    "failedBody": "Your note is kept on this device. It will be saved when the connection is back, or try again now.",
+    "outboxTitle": "{count, plural, one {# note not saved yet} other {# notes not saved yet}}",
+    "outboxWaiting": "Waiting for a connection",
+    "outboxViewOnly": "You can only view this database",
+    "outboxNotFound": "This database is gone or no longer shared with you",
+    "outboxConflict": "Couldn't save this one",
+    "retry": "Try again",
+    "edit": "Edit",
+    "discard": "Discard",
+    "cancel": "Cancel",
+    "discardConfirmTitle": "Discard this note?",
+    "discardConfirmBody": "It has not been saved anywhere, so it will be gone.",
+    "editBusy": "Save or clear the note you're writing first.",
+    "noTargetsTitle": "Nothing to add to yet",
+    "noTargetsBody": "Quick add puts your note in a database. Create one in the app, or ask the workspace owner to let you edit.",
+    "signingIn": "Sign in to save your note. It stays on this device in the meantime.",
+    "signIn": "Sign in",
+    "installIos": "Put Quick add on your Home Screen: tap Share, then “Add to Home Screen”.",
+    "installAndroid": "Add to home screen",
+    "manifestAppDescription": "Pages, boards and databases that you and your AI agents work on together.",
+    "manifestQuickAddName": "Remnus Quick add",
+    "manifestQuickAddShortName": "Quick add",
+    "manifestQuickAddDescription": "Put an idea or a link straight into a database.",
+    "manifestShotBoard": "Kanban board on a phone",
+    "manifestShotPage": "Page editor on a phone",
+    "manifestShotDesktop": "Workspace with a kanban board"
   }
 }

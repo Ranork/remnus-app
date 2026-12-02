@@ -25,7 +25,8 @@ export function AuthScreen({
   width?: 'sm' | 'md';
 }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-desk text-fg-2">
+    // `safe-top`: installed on an iPhone, sign-in also runs under the status bar.
+    <div className="safe-top flex min-h-dvh flex-col bg-desk text-fg-2">
       <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           href="/"

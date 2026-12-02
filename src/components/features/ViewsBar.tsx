@@ -167,7 +167,7 @@ export default function ViewsBar({
         {!readOnly && (
           <DropdownMenu>
             <DropdownMenuTrigger
-              className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+              className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'pointer-coarse:size-11')}
               aria-label={t('addView')}
               title={t('addView')}
             >
@@ -270,7 +270,7 @@ export default function ViewsBar({
       {!readOnly && (
         <DropdownMenu>
           <DropdownMenuTrigger
-            className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'ml-1')}
+            className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'ml-1 pointer-coarse:size-11')}
             aria-label={t('addView')}
             title={t('addView')}
           >

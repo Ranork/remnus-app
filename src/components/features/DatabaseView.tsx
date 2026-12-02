@@ -9,6 +9,8 @@ import { updateDatabaseViews } from '@/lib/actions/database';
 import { updateWorkspaceItemIcon, updateWorkspaceItemTitle } from '@/lib/actions/workspace';
 import { Plus, Settings, X, Maximize2, ArrowLeftRight, MoreHorizontal, Trash2, Copy, ChevronLeft, RefreshCw, ClipboardList, FileCode2, Globe, History, Loader2, ListChecks } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
+import { useBackClosesLayer } from '@/lib/hooks/useBackClosesLayer';
 import { Tooltip } from '@/components/ui/tooltip';
 import {
   DropdownMenu,
@@ -322,6 +324,9 @@ export default function DatabaseView({
 
   // Peek states
   const [peekPageId, setPeekPageId] = useState<string | null>(null);
+  // On a touch screen the open preview is a history entry: Android's back closes it
+  // instead of leaving the board (F7). Closing from the UI goes through `requestClose`.
+  const peekLayer = useBackClosesLayer(peekPageId !== null, () => setPeekPageId(null));
   const [peekPage, setPeekPage] = useState<any | null>(null);
   const [isPageLoading, setIsPageLoading] = useState(false);
   // True once the peek content is scrolled past the page title, so the header
@@ -1066,11 +1071,11 @@ export default function DatabaseView({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
       if (document.querySelector('[role="dialog"]:not([hidden]), [role="menu"], [role="listbox"]')) return;
-      setPeekPageId(null);
+      peekLayer.requestClose();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [peekPageId]);
+  }, [peekPageId, peekLayer]);
 
   const handleDateColChange = (dateCol: string) =>
     mutateConfig((cfg) => ({ ...cfg, dateCol }));
@@ -1173,9 +1178,12 @@ export default function DatabaseView({
 
   // Shared by the center and side peek headers.
   const peekHeaderActions = {
-    onClose: () => setPeekPageId(null),
+    onClose: peekLayer.requestClose,
     onOpenFull: () => {
-      router.push(`/db/${database.id}/${peekPageId}`);
+      // The full page takes the preview's history entry, so back returns to the board.
+      const href = `/db/${database.id}/${peekPageId}`;
+      if (peekLayer.releaseForNavigation()) router.replace(href);
+      else router.push(href);
       setPeekPageId(null);
     },
     onMarkdown: () => setMarkdownDraft(peekEditorRef.current?.getMarkdown() ?? peekPage?.content ?? ''),
@@ -1281,7 +1289,7 @@ export default function DatabaseView({
           {!canEdit && <ViewOnlyBadge className="mr-1" />}
 
           <Tooltip content={tWs('refresh')}>
-            <Button variant="ghost" size="icon-sm" onClick={handleManualRefresh} aria-label={tWs('refresh')}>
+            <Button variant="ghost" size="icon-sm" onClick={handleManualRefresh} aria-label={tWs('refresh')} className="pointer-coarse:size-11">
               <RefreshCw className={isRefreshing ? 'animate-spin' : ''} />
             </Button>
           </Tooltip>
@@ -1316,7 +1324,7 @@ export default function DatabaseView({
                 onClick={() => (selectionActive ? exitSelection() : setSelecting(true))}
                 aria-pressed={selectionActive}
                 aria-label={t('selectRows')}
-                className={selectionActive ? 'bg-hover text-fg' : ''}
+                className={cn('pointer-coarse:size-11', selectionActive && 'bg-hover text-fg')}
               >
                 <ListChecks />
               </Button>
@@ -1329,7 +1337,7 @@ export default function DatabaseView({
             size="sm"
             onClick={() => handleToggleSidebar(sidebarTab)}
             aria-pressed={sidebarOpen}
-            className={sidebarOpen ? 'bg-hover text-fg' : ''}
+            className={cn('pointer-coarse:h-11', sidebarOpen && 'bg-hover text-fg')}
           >
             <Settings /> {t('settings')}
           </Button>}
@@ -1510,7 +1518,7 @@ export default function DatabaseView({
         {sidebarOpen && (
           <div className="
             z-30 flex flex-col overflow-hidden
-            fixed inset-x-0 bottom-14 max-h-[85vh] rounded-t-2xl border-t border-line
+            fixed inset-x-0 bottom-(--mobile-nav-h) max-h-[85vh] rounded-t-2xl border-t border-line
             sm:absolute sm:inset-x-auto sm:bottom-auto sm:top-0 sm:right-0 sm:h-full sm:max-h-none sm:rounded-none sm:border-t-0 sm:flex-row sm:overflow-visible
           ">
             <DatabasePropertiesSidebar
@@ -1582,7 +1590,7 @@ export default function DatabaseView({
       {peekPageId && (
         <>
           <div
-            onClick={() => setPeekPageId(null)}
+            onClick={peekLayer.requestClose}
             className="absolute inset-0 bg-overlay z-50 animate-fade-in transition-opacity cursor-pointer animate-duration-200"
           />
 
@@ -1769,10 +1777,11 @@ function PeekHeader({
   const tSharing = useTranslations('Sharing');
   const tUi = useTranslations('UI');
   return (
-    <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line px-3 sm:px-4">
+    // On a touch screen the three controls are finger-sized (44px), so the bar grows.
+    <div className="flex h-12 pointer-coarse:h-14 shrink-0 items-center justify-between gap-3 border-b border-line px-3 sm:px-4">
       <div className="flex min-w-0 items-center gap-2">
         <Tooltip content={tUi('close')}>
-          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={tUi('close')}>
+          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label={tUi('close')} className="pointer-coarse:size-11">
             <X />
           </Button>
         </Tooltip>
@@ -1782,13 +1791,13 @@ function PeekHeader({
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
-        <Button variant="ghost" size="sm" onClick={onOpenFull} aria-label={t('openInFullPage')}>
+        <Button variant="ghost" size="sm" onClick={onOpenFull} aria-label={t('openInFullPage')} className="pointer-coarse:h-11 pointer-coarse:min-w-11">
           <Maximize2 />
           <span className="hidden sm:inline">{t('openInFullPage')}</span>
         </Button>
         {canEdit && <DropdownMenu>
           <DropdownMenuTrigger
-            className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
+            className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'pointer-coarse:size-11')}
             aria-label={tPage('pageOptions')}
             title={tPage('pageOptions')}
           >

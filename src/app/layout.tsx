@@ -20,6 +20,9 @@ const jetbrainsMono = JetBrains_Mono({
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  // Lets the page reach under the iPhone's notch and home bar so `env(safe-area-inset-*)`
+  // is non-zero; the shells pad by it (`.safe-top`, `--mobile-nav-h` in globals.css).
+  viewportFit: 'cover',
 };
 
 const VALID_THEMES = new Set(['remnus', 'dracula', 'tokyo-night', 'nord', 'catppuccin']);

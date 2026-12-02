@@ -7,12 +7,15 @@ import type { ShellItemRow } from '@/lib/actions/workspace';
 import { logout } from '@/lib/actions/auth';
 import { createPage } from '@/lib/actions/page';
 import { setLocale } from '@/lib/actions/locale';
-import { X, Plus, Layers, LogOut, Shield, User, Settings, Bot, CreditCard, Trash2, Sparkles } from 'lucide-react';
+import { X, Plus, Layers, LogOut, Shield, User, Settings, Bot, CreditCard, Trash2, Sparkles, Zap } from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
 import FlagIcon from './FlagIcon';
 import { AgentsModal, BillingModal, TemplatePickerModal, TrashModal, UserSettingsModal } from './lazyDialogs';
 import { useWhatsNew } from './WhatsNewButton';
 import { useCanEdit } from '@/components/providers/WorkspaceRoleContext';
+import Link from '@/components/ui/link';
+import { toast } from '@/components/ui/toast';
+import { useSoftKeyboardFlag } from '@/lib/hooks/useSoftKeyboardFlag';
 
 type WorkspaceType = { id: string; name: string };
 type CurrentUser = {
@@ -32,6 +35,8 @@ const LANGUAGES = [
   { code: 'es', label: 'Español' },
   { code: 'fr', label: 'Français' },
   { code: 'de', label: 'Deutsch' },
+  { code: 'zh', label: '中文' },
+  { code: 'ru', label: 'Русский' },
 ] as const;
 
 function BottomSheet({
@@ -60,7 +65,7 @@ function BottomSheet({
         onClick={onClose}
       />
       <div
-        className={`absolute inset-x-0 bottom-0 bg-float rounded-t-2xl shadow-modal flex flex-col transition-transform duration-300 ease-in-out ${
+        className={`absolute inset-x-0 bottom-0 bg-float rounded-t-2xl shadow-modal flex flex-col pb-[env(safe-area-inset-bottom)] transition-transform duration-300 ease-in-out ${
           isOpen ? 'translate-y-0' : 'translate-y-full'
         }`}
         style={topOffset ? { top: topOffset } : { maxHeight }}
@@ -145,14 +150,29 @@ export default function MobileNavWrapper({
     || activeWorkspace.id;
   const canCreate = useCanEdit(targetWorkspaceId);
 
+  // While a phone's keyboard is up, this nav and the floating buttons step aside (F12).
+  useSoftKeyboardFlag();
+
   const handleNew = async () => {
     if (currentDatabaseId) {
-      // Add a new row to the current database
+      // Add a new row to the current database. The row is made on the server first, so
+      // offline (or on a failed call) say so instead of doing nothing — and point at quick
+      // add, which keeps a note on the device until the connection is back (F13).
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        toast({ tone: 'error', title: t('newOffline'), description: t('newOfflineHint') });
+        return;
+      }
       setIsAdding(true);
       try {
         // Untitled, like a row added in the view: the page shows the localized placeholder.
         const pageId = await createPage(currentDatabaseId, '');
         if (pageId) router.push(`/db/${currentDatabaseId}/${pageId}`);
+      } catch {
+        toast({
+          tone: 'error',
+          title: t('newFailed'),
+          description: navigator.onLine ? t('newFailedHint') : t('newOfflineHint'),
+        });
       } finally {
         setIsAdding(false);
       }
@@ -177,17 +197,26 @@ export default function MobileNavWrapper({
   return (
     <>
       {/* Workspace bottom sheet */}
-      <BottomSheet isOpen={openSheet === 'workspace'} onClose={closeSheet} topOffset="72px">
+      <BottomSheet isOpen={openSheet === 'workspace'} onClose={closeSheet} topOffset="calc(72px + env(safe-area-inset-top))">
         <div className="flex items-center justify-between px-4 py-2 shrink-0 border-b border-line">
           <span className="text-sm font-semibold text-fg">{activeWorkspace.name}</span>
           <button
             onClick={closeSheet}
-            className="p-1.5 text-fg-3 hover:text-fg hover:bg-hover rounded-control transition-colors"
+            aria-label={t('close')}
+            className="p-1.5 text-fg-3 hover:text-fg hover:bg-hover rounded-control transition-colors pointer-coarse:flex pointer-coarse:size-11 pointer-coarse:items-center pointer-coarse:justify-center"
           >
             <X size={16} />
           </button>
         </div>
-        <div className="flex-1 overflow-hidden">
+        <div
+          className="flex-1 overflow-hidden"
+          // The sheet closes on a route change; a tap on the page already open changes no
+          // route, so it closes the sheet here — else the tap seems to do nothing.
+          onClickCapture={(e) => {
+            const link = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null;
+            if (link && link.pathname === window.location.pathname) closeSheet();
+          }}
+        >
           {drawerSidebarMounted && (
             <WorkspaceSidebar
               items={items}
@@ -258,6 +287,15 @@ export default function MobileNavWrapper({
           {/* Trash and what's new: workspace content / product news, so a project window keeps
               them — same split as the desktop account menu. */}
           <div className="border-t border-line pt-3 flex flex-col gap-1">
+            {/* Quick add: the capture page that can also go on the home screen as its own icon. */}
+            <Link
+              href="/quick-add"
+              onClick={() => setOpenSheet(null)}
+              className="flex items-center gap-3 w-full px-3 py-3 rounded-control text-fg-2 hover:bg-hover hover:text-fg transition-colors text-sm font-medium"
+            >
+              <Zap size={16} className="shrink-0 text-fg-3" />
+              <span>{t('quickAdd')}</span>
+            </Link>
             <button
               onClick={() => { setOpenSheet(null); setTrashModalOpen(true); }}
               className="flex items-center gap-3 w-full px-3 py-3 rounded-control text-fg-2 hover:bg-hover hover:text-fg transition-colors text-sm font-medium"
@@ -346,7 +384,9 @@ export default function MobileNavWrapper({
       )}
 
       {/* Bottom navigation bar — icon-only, uniform buttons */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 lg:hidden h-14 bg-desk border-t border-line flex items-stretch">
+      {/* Its height (--mobile-nav-h) takes the iPhone home bar in; the page's bottom padding
+          and everything floating above the nav follow the same variable. */}
+      <nav className="hide-with-keyboard fixed bottom-0 left-0 right-0 z-40 lg:hidden h-(--mobile-nav-h) pb-[env(safe-area-inset-bottom)] bg-desk border-t border-line flex items-stretch">
         <button
           onClick={() => setOpenSheet(openSheet === 'workspace' ? null : 'workspace')}
           className={`flex-1 flex items-center justify-center transition-colors active:bg-hover ${

@@ -174,7 +174,7 @@ function Toaster() {
       <ToastPrimitive.Portal>
         <ToastPrimitive.Viewport
           data-slot="toaster"
-          className="fixed inset-x-4 bottom-[calc(var(--consent-banner-height,0px)+4.5rem)] z-400 mx-auto flex max-w-90 flex-col-reverse gap-2 outline-none lg:right-4 lg:bottom-[calc(var(--consent-banner-height,0px)+1rem)] lg:left-auto lg:mx-0 lg:w-90"
+          className="fixed inset-x-4 bottom-[calc(var(--consent-banner-height,0px)+var(--mobile-nav-h)+1rem)] z-400 mx-auto flex max-w-90 flex-col-reverse gap-2 outline-none lg:right-4 lg:bottom-[calc(var(--consent-banner-height,0px)+1rem)] lg:left-auto lg:mx-0 lg:w-90"
         >
           <ToastList />
         </ToastPrimitive.Viewport>

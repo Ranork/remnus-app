@@ -602,7 +602,7 @@ export default function GraphScreen({
         {/* Needs attention: a column on wide screens, a bottom sheet on narrow ones. */}
         {attention && (
           <aside
-            className={`${attentionOpen ? 'flex' : 'hidden'} fixed inset-x-0 bottom-14 z-40 max-h-[65vh] flex-col rounded-t-surface bg-float shadow-modal lg:static lg:z-auto lg:flex lg:max-h-none lg:w-72 lg:shrink-0 lg:rounded-none lg:border-l lg:border-line lg:bg-sheet lg:shadow-none`}
+            className={`${attentionOpen ? 'flex' : 'hidden'} fixed inset-x-0 bottom-(--mobile-nav-h) z-40 max-h-[65vh] flex-col rounded-t-surface bg-float shadow-modal lg:static lg:z-auto lg:flex lg:max-h-none lg:w-72 lg:shrink-0 lg:rounded-none lg:border-l lg:border-line lg:bg-sheet lg:shadow-none`}
             aria-label={t('attentionTitle')}
           >
             <div className="flex h-11 shrink-0 items-center justify-between border-b border-line px-4">

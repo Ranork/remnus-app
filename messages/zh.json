@@ -943,7 +943,8 @@
     "bulkMoveConfirm": "移动",
     "bulkMoveMismatch": "该数据库缺少以下列，或这些列的类型不同：{columns}。未移动任何内容。",
     "bulkMoved": "已将 {count} 行移动到 {database}",
-    "bulkFailed": "出了点问题，请重试。"
+    "bulkFailed": "出了点问题，请重试。",
+    "cardOptions": "卡片选项"
   },
   "Dashboard": {
     "deleteDashboard": "删除仪表盘",
@@ -1361,7 +1362,12 @@
     "close": "关闭",
     "workspace": "工作区",
     "user": "用户",
-    "signOut": "退出登录"
+    "signOut": "退出登录",
+    "quickAdd": "快速添加",
+    "newOffline": "当前离线",
+    "newOfflineHint": "添加行需要联网。快速添加会把笔记保留在这台设备上，直到恢复联网。",
+    "newFailed": "未能添加这一行",
+    "newFailedHint": "出了点问题，请稍后再试。"
   },
   "Landing": {
     "navHome": "首页",
@@ -2739,5 +2745,49 @@
       "blog": "博客",
       "company": "公司"
     }
+  },
+  "QuickAdd": {
+    "pageTitle": "快速添加",
+    "heading": "快速添加",
+    "lead": "第一行会成为标题，其余内容写入页面。",
+    "openApp": "打开应用",
+    "textLabel": "你的笔记",
+    "placeholder": "一个想法、一个链接、一条笔记…",
+    "databaseLabel": "数据库",
+    "databasePlaceholder": "选择数据库",
+    "save": "保存",
+    "savedTitle": "已保存到 {database}",
+    "open": "打开",
+    "chooseDatabase": "请选择要添加到的数据库。",
+    "emptyText": "请先写点内容。",
+    "offlineTitle": "当前离线",
+    "offlineBody": "你的笔记会保留在这台设备上，一恢复联网就会保存。",
+    "failedTitle": "暂时未能保存",
+    "failedBody": "你的笔记保留在这台设备上。恢复联网后会自动保存，你也可以现在重试。",
+    "outboxTitle": "{count, plural, other {# 条笔记尚未保存}}",
+    "outboxWaiting": "等待网络连接",
+    "outboxViewOnly": "你只能查看这个数据库",
+    "outboxNotFound": "这个数据库已被删除，或不再与你共享",
+    "outboxConflict": "这条笔记未能保存",
+    "retry": "重试",
+    "edit": "编辑",
+    "discard": "丢弃",
+    "cancel": "取消",
+    "discardConfirmTitle": "丢弃这条笔记？",
+    "discardConfirmBody": "它还没有保存在任何地方，丢弃后将无法找回。",
+    "editBusy": "请先保存或清空正在写的笔记。",
+    "noTargetsTitle": "暂时没有可添加的地方",
+    "noTargetsBody": "快速添加会把笔记放进数据库。请在应用中创建一个数据库，或请工作区所有者给你编辑权限。",
+    "signingIn": "登录后即可保存笔记。在此之前，它会保留在这台设备上。",
+    "signIn": "登录",
+    "installIos": "把快速添加放到主屏幕：轻点“共享”，再选“添加到主屏幕”。",
+    "installAndroid": "添加到主屏幕",
+    "manifestAppDescription": "你和 AI 智能体一起协作的页面、看板和数据库。",
+    "manifestQuickAddName": "Remnus 快速添加",
+    "manifestQuickAddShortName": "快速添加",
+    "manifestQuickAddDescription": "把想法或链接直接放进数据库。",
+    "manifestShotBoard": "手机上的看板",
+    "manifestShotPage": "手机上的页面编辑器",
+    "manifestShotDesktop": "带看板的工作区"
   }
 }

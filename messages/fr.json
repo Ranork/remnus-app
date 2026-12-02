@@ -943,7 +943,8 @@
     "bulkMoveConfirm": "Déplacer",
     "bulkMoveMismatch": "Cette base de données n'a pas ces colonnes, ou les a avec un autre type : {columns}. Rien n'a été déplacé.",
     "bulkMoved": "{count, plural, one {# ligne déplacée vers {database}} other {# lignes déplacées vers {database}}}",
-    "bulkFailed": "Une erreur est survenue. Veuillez réessayer."
+    "bulkFailed": "Une erreur est survenue. Veuillez réessayer.",
+    "cardOptions": "Options de la carte"
   },
   "Dashboard": {
     "deleteDashboard": "Supprimer le tableau de bord",
@@ -1361,7 +1362,12 @@
     "close": "Fermer",
     "workspace": "Espace de travail",
     "user": "Utilisateur",
-    "signOut": "Se déconnecter"
+    "signOut": "Se déconnecter",
+    "quickAdd": "Ajout rapide",
+    "newOffline": "Vous êtes hors ligne",
+    "newOfflineHint": "Ajouter une ligne demande une connexion. L’ajout rapide garde votre note sur cet appareil jusqu’au retour en ligne.",
+    "newFailed": "Impossible d’ajouter la ligne",
+    "newFailedHint": "Un problème est survenu. Réessayez dans un instant."
   },
   "Landing": {
     "navHome": "Accueil",
@@ -2739,5 +2745,49 @@
       "blog": "Blog",
       "company": "Entreprise"
     }
+  },
+  "QuickAdd": {
+    "pageTitle": "Ajout rapide",
+    "heading": "Ajout rapide",
+    "lead": "La première ligne devient le titre, le reste va dans la page.",
+    "openApp": "Ouvrir l’app",
+    "textLabel": "Votre note",
+    "placeholder": "Une idée, un lien, une note…",
+    "databaseLabel": "Base de données",
+    "databasePlaceholder": "Choisir une base de données",
+    "save": "Enregistrer",
+    "savedTitle": "Enregistré dans {database}",
+    "open": "Ouvrir",
+    "chooseDatabase": "Choisissez la base de données où l’ajouter.",
+    "emptyText": "Écrivez d’abord quelque chose.",
+    "offlineTitle": "Vous êtes hors ligne",
+    "offlineBody": "Votre note reste sur cet appareil et sera enregistrée dès que vous serez de nouveau en ligne.",
+    "failedTitle": "Pas encore enregistrée",
+    "failedBody": "Votre note reste sur cet appareil. Elle sera enregistrée au retour de la connexion, ou réessayez maintenant.",
+    "outboxTitle": "{count, plural, one {# note pas encore enregistrée} other {# notes pas encore enregistrées}}",
+    "outboxWaiting": "En attente de connexion",
+    "outboxViewOnly": "Vous pouvez seulement consulter cette base de données",
+    "outboxNotFound": "Cette base de données n’existe plus ou n’est plus partagée avec vous",
+    "outboxConflict": "Impossible d’enregistrer cette note",
+    "retry": "Réessayer",
+    "edit": "Modifier",
+    "discard": "Supprimer",
+    "cancel": "Annuler",
+    "discardConfirmTitle": "Supprimer cette note ?",
+    "discardConfirmBody": "Elle n’est enregistrée nulle part : elle sera perdue.",
+    "editBusy": "Enregistrez ou effacez d’abord la note en cours.",
+    "noTargetsTitle": "Rien où ajouter pour l’instant",
+    "noTargetsBody": "L’ajout rapide place votre note dans une base de données. Créez-en une dans l’app, ou demandez au propriétaire de l’espace de travail le droit de modifier.",
+    "signingIn": "Connectez-vous pour enregistrer votre note. Elle reste sur cet appareil en attendant.",
+    "signIn": "Se connecter",
+    "installIos": "Mettez l’Ajout rapide sur votre écran d’accueil : touchez Partager, puis « Sur l’écran d’accueil ».",
+    "installAndroid": "Ajouter à l’écran d’accueil",
+    "manifestAppDescription": "Des pages, tableaux et bases de données sur lesquels vous et vos agents IA travaillez ensemble.",
+    "manifestQuickAddName": "Remnus Ajout rapide",
+    "manifestQuickAddShortName": "Ajout rapide",
+    "manifestQuickAddDescription": "Ajoutez une idée ou un lien directement dans une base de données.",
+    "manifestShotBoard": "Tableau Kanban sur mobile",
+    "manifestShotPage": "Éditeur de page sur mobile",
+    "manifestShotDesktop": "Espace de travail avec tableau Kanban"
   }
 }

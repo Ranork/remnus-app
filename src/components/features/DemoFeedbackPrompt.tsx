@@ -80,7 +80,7 @@ export default function DemoFeedbackPrompt() {
       aria-label={submitted ? t('thanksTitle') : t('title')}
       className={cn(
         toastSurfaceClass,
-        'fixed inset-x-4 bottom-[calc(var(--consent-banner-height,0px)+4.5rem)] z-350 mx-auto max-w-90 p-4 animate-scale-in lg:right-4 lg:bottom-[calc(var(--consent-banner-height,0px)+1rem)] lg:left-auto lg:mx-0 lg:w-90',
+        'fixed inset-x-4 bottom-[calc(var(--consent-banner-height,0px)+var(--mobile-nav-h)+1rem)] z-350 mx-auto max-w-90 p-4 animate-scale-in lg:right-4 lg:bottom-[calc(var(--consent-banner-height,0px)+1rem)] lg:left-auto lg:mx-0 lg:w-90',
       )}
     >
       <Button
