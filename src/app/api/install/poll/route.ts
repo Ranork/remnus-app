@@ -10,13 +10,27 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 import { consumeInstallResult } from '@/lib/services/installSession';
+import { clientIp, createRateLimiter } from '@/lib/server/rateLimit';
 
 const NO_STORE = {
   'Cache-Control': 'no-store, max-age=0, must-revalidate',
   'Content-Type': 'application/json; charset=utf-8',
 };
 
+// A CLI polls about every 2 s (30/min); the cap leaves room for a few installs behind
+// one address and stops a client hammering the lookup (V2 R10.5). Over it the answer is
+// still `{ ready: false }` — the CLI skips non-OK replies and keeps waiting — with a 429.
+const pollLimiter = createRateLimiter({ limit: 120, windowMs: 60_000 });
+
 export async function GET(request: Request) {
+  const ip = clientIp(request.headers);
+  if (!pollLimiter.allow(ip)) {
+    return new Response(JSON.stringify({ ready: false }), {
+      status: 429,
+      headers: { ...NO_STORE, 'Retry-After': String(pollLimiter.retryAfter(ip)) },
+    });
+  }
+
   const { searchParams } = new URL(request.url);
   const deviceId = searchParams.get('device_id');
 

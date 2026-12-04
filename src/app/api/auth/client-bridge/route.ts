@@ -16,7 +16,9 @@ export async function GET(request: Request) {
   if (!deviceId) redirect('/login');
 
   const secret = new TextEncoder().encode(process.env.AUTH_SECRET);
-  const token = await new SignJWT({ sub: session.user.id })
+  // `did`: the sign-in this token finishes. Only the app window that started it holds
+  // the matching cookie (DESKTOP_LOGIN_COOKIE), so only it can redeem the token (R10.2).
+  const token = await new SignJWT({ sub: session.user.id, did: deviceId })
     .setProtectedHeader({ alg: 'HS256' })
     .setAudience('client-auth')
     .setExpirationTime('5m')

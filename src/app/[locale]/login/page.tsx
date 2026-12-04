@@ -8,7 +8,7 @@ import LanguageSwitcher from '@/components/features/LanguageSwitcher';
 import { AuthCard, AuthDivider, AuthNotice, AuthScreen } from '@/components/features/auth/AuthScreen';
 import ProviderButtons from '@/components/features/auth/ProviderButtons';
 import { Button } from '@/components/ui/button';
-import { getDesktopLoginUrl } from '@/lib/authDesktopLogin';
+import { getDesktopLoginUrl, rememberDesktopLogin } from '@/lib/authDesktopLogin';
 
 type TauriState = 'idle' | 'waiting' | 'activating' | 'error';
 
@@ -53,6 +53,7 @@ function LoginForm() {
   async function handleTauriSignIn() {
     const deviceId = crypto.randomUUID();
     deviceIdRef.current = deviceId;
+    rememberDesktopLogin(deviceId);
     setTauriState('waiting');
 
     if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);

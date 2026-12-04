@@ -131,6 +131,11 @@ function normalizeSchemaColumns(
 
 // ── Internal boundary check ───────────────────────────────────────────────────
 
+/** One answer for "no such id" and "that id lives in another workspace" (V2 R10.4).
+ *  Two different messages would let a token check whether an id it holds is a real
+ *  Remnus page somewhere else. */
+const NOT_FOUND_OR_DENIED = 'Not found or access denied';
+
 async function assertItemInWorkspace(itemId: string, workspaceId: string) {
   const [item] = await db
     .select({ workspaceId: workspaceItems.workspaceId })
@@ -138,7 +143,7 @@ async function assertItemInWorkspace(itemId: string, workspaceId: string) {
     .where(eq(workspaceItems.id, itemId))
     .limit(1);
   if (!item || item.workspaceId !== workspaceId) {
-    throw new Error('Not found or access denied');
+    throw new Error(NOT_FOUND_OR_DENIED);
   }
 }
 
@@ -1092,7 +1097,7 @@ export async function getAnyPageById(workspaceId: string, pageId: string) {
 
   const item = itemRows[0];
   if (item) {
-    if (item.workspaceId !== workspaceId) throw new Error('Access denied');
+    if (item.workspaceId !== workspaceId) throw new Error(NOT_FOUND_OR_DENIED);
     if (item.type === 'page') {
       return {
         id: item.id,
@@ -1129,8 +1134,7 @@ export async function getAnyPageById(workspaceId: string, pageId: string) {
 
   // A database row: its database must belong to this workspace.
   const found = rowRows[0];
-  if (!found) throw new Error('Not found');
-  if (found.workspaceId !== workspaceId) throw new Error('Database not found or access denied');
+  if (!found || found.workspaceId !== workspaceId) throw new Error(NOT_FOUND_OR_DENIED);
   const page = found.row;
   // Series membership travels with the row so an agent can tell it is editing one
   // occurrence of many — and that changing the rhythm needs a scope.
@@ -1206,8 +1210,8 @@ export async function getRelatedPages(workspaceId: string, pageId: string) {
       .from(workspaceItems)
       .where(eq(workspaceItems.id, pageId))
       .limit(1),
-    // Left joins so a row whose database (or its item) is gone is still told
-    // apart from a missing row: the former is an access error, not "not found".
+    // Left joins so a row whose database (or its item) is gone is still found
+    // here; the access check below then refuses it like any other foreign id.
     db
       .select({
         id: pages.id,
@@ -1280,7 +1284,7 @@ export async function getRelatedPages(workspaceId: string, pageId: string) {
   let parent: RelatedPageRef | null = null;
   const item = itemRows[0];
   if (item) {
-    if (item.workspaceId !== workspaceId) throw new Error('Access denied');
+    if (item.workspaceId !== workspaceId) throw new Error(NOT_FOUND_OR_DENIED);
     subject = { id: item.id, title: item.title, type: item.type };
     if (item.parentId) {
       const p = parentItemRows[0];
@@ -1290,10 +1294,8 @@ export async function getRelatedPages(workspaceId: string, pageId: string) {
     }
   } else {
     const row = rowRows[0];
-    if (!row) throw new Error('Page not found');
-    // Same verdict assertDatabaseInWorkspace gave: the row's database must sit
-    // on an item of this workspace.
-    if (!row.dbItemId || row.ws !== workspaceId) throw new Error('Database not found or access denied');
+    // The row's database must sit on an item of this workspace.
+    if (!row || !row.dbItemId || row.ws !== workspaceId) throw new Error(NOT_FOUND_OR_DENIED);
     subject = { id: row.id, title: row.title, type: 'database_row' };
     parent = { id: row.dbItemId, title: row.dbItemTitle!, type: 'database', databaseId: row.databaseId };
   }
@@ -2076,7 +2078,7 @@ export async function deleteItemFromWorkspace(
     .limit(1);
 
   if (item) {
-    if (item.workspaceId !== workspaceId) throw new Error('Access denied');
+    if (item.workspaceId !== workspaceId) throw new Error(NOT_FOUND_OR_DENIED);
     const collected = deadIds ?? [];
     try {
       await deleteWorkspaceItemAndDescendants(
@@ -2091,17 +2093,21 @@ export async function deleteItemFromWorkspace(
     return { deleted: true, type: item.type as 'page' | 'database' | 'dashboard' };
   }
 
+  // The row and its database's workspace in one read: a row of a foreign database
+  // gets the same answer as a missing id (R10.4).
   const [page] = await db
     .select({
       databaseId: pages.databaseId, title: pages.title, content: pages.content, properties: pages.properties,
       icon: pages.icon, iconColor: pages.iconColor, sortOrder: pages.sortOrder,
+      databaseWorkspaceId: workspaceItems.workspaceId,
     })
     .from(pages)
+    .leftJoin(databases, eq(databases.id, pages.databaseId))
+    .leftJoin(workspaceItems, eq(workspaceItems.id, databases.itemId))
     .where(eq(pages.id, itemId))
     .limit(1);
 
-  if (!page) throw new Error('Item not found');
-  await assertDatabaseInWorkspace(page.databaseId, workspaceId);
+  if (!page || page.databaseWorkspaceId !== workspaceId) throw new Error(NOT_FOUND_OR_DENIED);
   // Same reason as the web delete path in `actions/page.ts`: a deleted
   // occurrence has to be recorded on its rule, or the next materialization
   // recreates it and the agent's delete silently undoes itself.
@@ -2719,7 +2725,7 @@ export async function updatePageById(
   ]);
 
   if (item) {
-    if (item.workspaceId !== workspaceId) throw new Error('Access denied');
+    if (item.workspaceId !== workspaceId) throw new Error(NOT_FOUND_OR_DENIED);
     const priorContent = item.content ?? '';
     if (bodyEdit) {
       if (item.type !== 'page') throw new BodyEditError(`A ${item.type} has no body to tick or append to`);
@@ -2767,8 +2773,7 @@ export async function updatePageById(
   }
 
   // A database row (pages table) — in this workspace only through its database's item.
-  if (!row) throw new Error('Page not found');
-  if (row.databaseWorkspaceId !== workspaceId) throw new Error('Database not found or access denied');
+  if (!row || row.databaseWorkspaceId !== workspaceId) throw new Error(NOT_FOUND_OR_DENIED);
   if (bodyEdit) patch = { ...patch, content: applyBodyEdits(row.content ?? '', patch).body };
 
   const updateData: Record<string, any> = { updatedAt: new Date() };

@@ -1341,6 +1341,7 @@
     "contactFormMissingFields": "Veuillez renseigner votre nom, e-mail et message.",
     "contactFormInvalidEmail": "Veuillez saisir une adresse e-mail valide.",
     "contactFormRateLimited": "Trop de messages envoyés récemment. Veuillez réessayer plus tard.",
+    "demoRateLimited": "Trop de démos ont été lancées depuis votre réseau. Veuillez réessayer dans quelques minutes.",
     "contactFormSendFailed": "Impossible d'envoyer votre message. Réessayez ou écrivez-nous directement par e-mail.",
     "crashTitle": "Une erreur est survenue",
     "crashBody": "L’application a rencontré une erreur inattendue. Vous pouvez recharger la page ou revenir en arrière.",

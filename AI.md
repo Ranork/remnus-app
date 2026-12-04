@@ -1,6 +1,6 @@
 # AI Project Guide
 
-Last verified: 2026-10-02
+Last verified: 2026-12-04
 
 ## Language
 
@@ -159,7 +159,7 @@ Repository monorepo değildir. Ana npm uygulamasına ek olarak dağıtım için 
 - `search_docs`/`search_fts` (arama indeksi, migration `0052`) yalnızca `search_*` trigger'larıyla yazılır; uygulama kodu bu tablolara yazmaz. `workspace_items`, `standalone_pages`, `pages`, `databases` veya `workspaces` tablosunu yeniden kuran bir migration trigger'larını düşürür: sonrasında `apply-0052-search-index.ts` yeniden çalıştırılmalı (`npm run db:drift` eksik trigger'ı raporlar). Aynısı canlılık sinyalinin içerik saati için geçerli: `standalone_pages`, `databases`, `pages` veya `workspaces`'ı yeniden kuran migration `content_clock_*` trigger'larını düşürür → `apply-0056-content-clock.ts` (V2 R9.8). `workspaces.content_updated_at`'i uygulama kodu yazmaz.
 - Public/cookie-less asset ve API istisnaları `proxy.ts` ile `auth.config.ts` içinde birlikte korunmalıdır.
 - Soft navigation hedefi (`router.push`, `<Link>`, server action `redirect()`) olan yönlendirme rotası route handler olamaz: URL eski yerde kalır ve sayfadaki tüm server action'lar GET-only handler'a POST edip 405 alır. `/app` bu yüzden redirect eden server-component sayfasıdır; `/w/[id]` cookie yazdığı için route handler'dır ve yalnız hard navigation ile açılır (V2 R9 canlı smoke'unda bulundu, `8f8ea3c`). Böyle bir değişikliği deploy sonrası demo girişiyle doğrula. Ayrıntı: `AGENTS.md` → Performance Rules → **App load and the client**.
-- Temel güvenlik başlıkları `next.config.ts` → `headers()` içinde tüm rotalara uygulanır (R10): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`, `Content-Security-Policy: frame-ancestors 'self'`. Bunları kaldırma. frame-ancestors/XFO yalnız frame'lenen sayfaya uygulanır (Tauri top-level yükler → etkilenmez); cross-origin iframe gömme gereken bir yüzey çıkarsa o yola özel gevşet. Tam CSP (`script-src`…) ve HSTS bilinçli eklenmedi (dev'de test + domain teyidi gerekir) — gitignored `SECURITY_AUDIT_2026-10-02.md` + prompts R10.5.
+- Temel güvenlik başlıkları `next.config.ts` → `headers()` içinde tüm rotalara uygulanır (R10): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`, `Content-Security-Policy: frame-ancestors 'self'`. Bunları kaldırma. frame-ancestors/XFO yalnız frame'lenen sayfaya uygulanır (Tauri top-level yükler → etkilenmez); cross-origin iframe gömme gereken bir yüzey çıkarsa o yola özel gevşet. HSTS'i Vercel veriyor (`max-age=63072000`, 2026-12-04 teyit); tam CSP bilinçli eklenmedi (nonce'suz `script-src` olmaz, nonce her sayfayı dinamik yapar). Kimlikle aranan bir kayıtta "yok" ile "başka workspace'te" aynı hatayı döner (`NOT_FOUND_OR_DENIED`, R10.4); anonim uçların IP sınırları tek yardımcıdan gelir (`src/lib/server/rateLimit.ts`, R10.5). Ayrıntı: `AGENTS.md` → **Rate limits**.
 - Proje kurulumu workspace-pinned MCP adresine (`/api/mcp/w/<workspaceId>`) dayanır: paylaşılan `/api/mcp` davranışı dondurulmuştur, workspace uyuşmazlığı 401 değil **403** döner ve RFC 9728 metadata hem bare hem path-scoped adresten servis edilmelidir. Ayrıntı: `AGENTS.md` → **Project Install**.
 
 ## Critical commands

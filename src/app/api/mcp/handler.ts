@@ -28,6 +28,7 @@ import { registerWriteTools } from './tools/write';
 import { mcpCallTiming, type TokenContext } from './context';
 import { DEFAULT_CONTEXT_POLICY, type ContextPolicy } from '@/lib/services/knowledge';
 import { getPublicOrigin } from '@/lib/mcp/publicOrigin';
+import { createRateLimiter } from '@/lib/server/rateLimit';
 
 // ── Token verification ────────────────────────────────────────────────────────
 
@@ -152,28 +153,9 @@ export async function verifyBearerToken(authHeader: string | null): Promise<Toke
   return { tokenId: row.id, tokenKind: 'pat', workspaceId: row.workspaceId, workspaceName: found.workspaceName, scope, storedScope: found.grant.tokenScope, expiresAt: row.expiresAt?.getTime() ?? null, agentName: row.agentName ?? null, ownerUserId: row.createdBy ?? null, contextPolicy: found.policy, ownerAnalytics: found.analytics };
 }
 
-// ── Rate limiting (60 req/min per token, in-memory token bucket) ──────────────
+// ── Rate limiting (60 req/min per token, in memory — see src/lib/server/rateLimit.ts) ──
 
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
-let rateLimitCallCount = 0;
-
-function checkRateLimit(tokenId: string): boolean {
-  const now = Date.now();
-  if (++rateLimitCallCount >= 100) {
-    rateLimitCallCount = 0;
-    for (const [key, entry] of rateLimitMap) {
-      if (entry.resetAt < now) rateLimitMap.delete(key);
-    }
-  }
-  const entry = rateLimitMap.get(tokenId);
-  if (!entry || entry.resetAt < now) {
-    rateLimitMap.set(tokenId, { count: 1, resetAt: now + 60_000 });
-    return true;
-  }
-  if (entry.count >= 60) return false;
-  entry.count++;
-  return true;
-}
+const tokenLimiter = createRateLimiter({ limit: 60, windowMs: 60_000 });
 
 // ── Route handlers ────────────────────────────────────────────────────────────
 
@@ -328,7 +310,7 @@ async function runMcpRequest(req: Request, endpoint: McpEndpoint): Promise<Respo
   if (authed instanceof Response) return authed;
   const ctx: TokenContext = { ...authed, appOrigin: getPublicOrigin(req) };
 
-  if (!checkRateLimit(ctx.tokenId)) return json({ error: 'Too many requests' }, 429);
+  if (!tokenLimiter.allow(ctx.tokenId)) return json({ error: 'Too many requests' }, 429);
 
   // The context policy feeds the instructions (only an `initialize` reply carries them)
   // and the Strict gate on writes. It is read with the token (`findPatForAuth` /

@@ -1362,6 +1362,7 @@
     "contactFormMissingFields": "Lütfen isim, e-posta ve mesaj alanlarını doldurun.",
     "contactFormInvalidEmail": "Lütfen geçerli bir e-posta adresi girin.",
     "contactFormRateLimited": "Kısa süre içinde çok fazla mesaj gönderildi. Lütfen daha sonra tekrar deneyin.",
+    "demoRateLimited": "Ağınızdan çok fazla demo başlatıldı. Lütfen birkaç dakika sonra tekrar deneyin.",
     "contactFormSendFailed": "Mesajınız gönderilemedi. Lütfen tekrar deneyin ya da doğrudan e-posta gönderin.",
     "crashTitle": "Bir şeyler ters gitti",
     "crashBody": "Uygulama beklenmeyen bir hatayla karşılaştı. Sayfayı yeniden yükleyebilir ya da geri dönebilirsin.",

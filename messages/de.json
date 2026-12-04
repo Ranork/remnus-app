@@ -1341,6 +1341,7 @@
     "contactFormMissingFields": "Bitte füllen Sie Name, E-Mail und Nachricht aus.",
     "contactFormInvalidEmail": "Bitte geben Sie eine gültige E-Mail-Adresse ein.",
     "contactFormRateLimited": "Zuletzt wurden zu viele Nachrichten gesendet. Bitte versuchen Sie es später erneut.",
+    "demoRateLimited": "Von Ihrem Netzwerk wurden zu viele Demos gestartet. Bitte versuchen Sie es in ein paar Minuten erneut.",
     "contactFormSendFailed": "Ihre Nachricht konnte nicht gesendet werden. Versuchen Sie es erneut oder schreiben Sie uns direkt per E-Mail.",
     "crashTitle": "Etwas ist schiefgelaufen",
     "crashBody": "In der App ist ein unerwarteter Fehler aufgetreten. Du kannst die Seite neu laden oder zurückgehen.",

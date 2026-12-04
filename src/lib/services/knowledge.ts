@@ -129,7 +129,8 @@ async function resolveKnowledgeItem(workspaceId: string, itemId: string): Promis
     .limit(1);
 
   if (item) {
-    if (item.workspaceId !== workspaceId) throw new Error('Access denied');
+    // One answer for a missing id and a foreign one (V2 R10.4): no existence oracle.
+    if (item.workspaceId !== workspaceId) throw new Error('Not found or access denied');
     // Dashboards carry no knowledge metadata: the OKF model describes
     // documents and their review state, and a dashboard is a live view over
     // data that is already covered by its source databases. Treated as
@@ -160,7 +161,7 @@ async function resolveKnowledgeItem(workspaceId: string, itemId: string): Promis
     .where(eq(pages.id, itemId))
     .limit(1);
 
-  if (!row || row.workspaceId !== workspaceId) throw new Error('Not found');
+  if (!row || row.workspaceId !== workspaceId) throw new Error('Not found or access denied');
   return {
     id: row.id,
     itemType: 'database_row',

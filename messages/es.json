@@ -1341,6 +1341,7 @@
     "contactFormMissingFields": "Por favor completa tu nombre, correo y mensaje.",
     "contactFormInvalidEmail": "Por favor introduce una dirección de correo válida.",
     "contactFormRateLimited": "Se han enviado demasiados mensajes recientemente. Inténtalo de nuevo más tarde.",
+    "demoRateLimited": "Se han iniciado demasiadas demos desde tu red. Inténtalo de nuevo en unos minutos.",
     "contactFormSendFailed": "No se pudo enviar tu mensaje. Inténtalo de nuevo o escríbenos directamente.",
     "crashTitle": "Algo salió mal",
     "crashBody": "La aplicación encontró un error inesperado. Puedes recargar la página o volver atrás.",

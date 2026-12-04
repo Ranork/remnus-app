@@ -18,6 +18,20 @@ export const authConfig: NextAuthConfig = {
     signIn: '/login',
   },
   callbacks: {
+    // Where sign-in and sign-out may send the browser afterwards: a path on this site
+    // or a URL on this exact origin, nothing else (V2 R10.5). Auth.js does the same by
+    // default; spelled out so a library change cannot turn `callbackUrl` into an open
+    // redirect. Every caller passes a relative path (`/app`, `/install?…`,
+    // `/api/auth/client-bridge?…`), so this never narrows a real flow.
+    redirect({ url, baseUrl }) {
+      if (url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\')) return `${baseUrl}${url}`;
+      try {
+        if (new URL(url).origin === new URL(baseUrl).origin) return url;
+      } catch {
+        // not a URL: fall through to the site root
+      }
+      return baseUrl;
+    },
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = !!auth?.user;
       const path = nextUrl.pathname;

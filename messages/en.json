@@ -1362,6 +1362,7 @@
     "contactFormMissingFields": "Please fill in your name, email, and message.",
     "contactFormInvalidEmail": "Please enter a valid email address.",
     "contactFormRateLimited": "Too many messages sent recently. Please try again later.",
+    "demoRateLimited": "Too many demos were started from your network. Please try again in a few minutes.",
     "contactFormSendFailed": "Couldn't send your message. Please try again or email us directly.",
     "crashTitle": "Something went wrong",
     "crashBody": "The app ran into an unexpected error. You can reload the page or go back.",

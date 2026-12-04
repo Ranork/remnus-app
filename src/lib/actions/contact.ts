@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
 import { sendEmail } from '@/lib/email/send';
 import { contactFormEmail } from '@/lib/email/templates';
+import { clientIp, createRateLimiter } from '@/lib/server/rateLimit';
 
 // Fixed team inbox — the /contact page has no other notion of "who receives this".
 const CONTACT_INBOX = 'info@remnus.com';
@@ -13,31 +14,9 @@ const MAX_MESSAGE_LEN = 5000;
 // A bot that fills + submits the form faster than this is almost certainly scripted.
 const MIN_FILL_MS = 2500;
 
-// Per-IP submission cap. In-memory (same pattern as the MCP route's rate
-// limiter) — resets on redeploy/cold start, but that's an acceptable trade-off
-// for a low-volume marketing form vs. standing up an external store.
-const WINDOW_MS = 60 * 60 * 1000;
-const MAX_PER_WINDOW = 5;
-const submissionsByIp = new Map<string, { count: number; resetAt: number }>();
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const entry = submissionsByIp.get(ip);
-  if (!entry || entry.resetAt < now) {
-    submissionsByIp.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-    return true;
-  }
-  if (entry.count >= MAX_PER_WINDOW) return false;
-  entry.count++;
-  return true;
-}
-
-async function clientIp(): Promise<string> {
-  const h = await headers();
-  const fwd = h.get('x-forwarded-for');
-  if (fwd) return fwd.split(',')[0].trim();
-  return h.get('x-real-ip') || 'unknown';
-}
+// Per-IP submission cap, in memory (src/lib/server/rateLimit.ts) — resets on
+// redeploy/cold start, an acceptable trade-off for a low-volume marketing form.
+const submissionLimiter = createRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000 });
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -71,8 +50,8 @@ export async function submitContactForm(input: ContactFormInput): Promise<Contac
   if (input.company) return { ok: true };
   if (!Number.isFinite(input.startedAt) || Date.now() - input.startedAt < MIN_FILL_MS) return { ok: true };
 
-  const ip = await clientIp();
-  if (!checkRateLimit(ip)) return { ok: false, error: t('contactFormRateLimited') };
+  const ip = clientIp(await headers());
+  if (!submissionLimiter.allow(ip)) return { ok: false, error: t('contactFormRateLimited') };
 
   const { subject, html } = contactFormEmail(name, email, message);
   const result = await sendEmail({

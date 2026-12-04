@@ -1,6 +1,6 @@
 # Remnus V2 Revizeleri — Chat Promptları
 
-> **Durum (2026-10-12): **R9–R10 canlıda (2026-10-02; Vercel deploy success, post-deploy smoke'ta bulunan `/app` soft-nav 405 regresyonu `8f8ea3c` ile aynı gün düzeltildi) ve masaüstü 0.1.19 yayınlandı (Tauri Release 4/4 yeşil, `latest.json` 0.1.19, auto-update dağıtımda); CLI 0.1.11 2026-10-06'da npm'de yayınlandı (R10.1 düzeltmesiyle) ve masaüstü 0.1.20 çıktı — bkz. R11 Birikenler.** R1–R4 tamamlandı ve canlıda; R5–R8 + R8.1–R8.6 tamamlandı (commit'li); R8.7 tamamlandı (yeni site `/`'de; eski landing `/landing-old`, `/landing-next` arşivde); R8.8 tamamlandı (commit'li, migration yok); R8.9 tamamlandı (şablon tarih açığı 2026-10-02'de kapatıldı, `80ca02a`); R9 tamamlandı (2026-10-02, commit'li; migration 0055 prod'da); R9.x kapandı (2026-10-02, commit'li: R9.1, R9.2, R9.4, R9.5, R9.8 yapıldı, R9.7 ölçüldü — değişiklik gerekmedi, R9.3 ölçümde değmez; migration 0056 prod'da; R9.6 R11'e taşındı); R10 tamamlandı (2026-10-02, 3 oturum, commit'li; 1 Medium düzeltildi = güvenlik başlıkları `next.config.ts`; 5 Low → R10.1–R10.5 promptları; ayrıntı gitignored `SECURITY_AUDIT_2026-10-02.md`; bağımlılık yükseltmeleri Hakan'a); R11 tamamlandı (2026-10-12: CLI 0.1.12 npm `latest`, masaüstü 0.1.20, web `41f7628`; yayın sonrası test notu R11 sonunda).** Her prompt bitince
+> **Durum (2026-10-12): **R9–R10 canlıda (2026-10-02; Vercel deploy success, post-deploy smoke'ta bulunan `/app` soft-nav 405 regresyonu `8f8ea3c` ile aynı gün düzeltildi) ve masaüstü 0.1.19 yayınlandı (Tauri Release 4/4 yeşil, `latest.json` 0.1.19, auto-update dağıtımda); CLI 0.1.11 2026-10-06'da npm'de yayınlandı (R10.1 düzeltmesiyle) ve masaüstü 0.1.20 çıktı — bkz. R11 Birikenler.** R1–R4 tamamlandı ve canlıda; R5–R8 + R8.1–R8.6 tamamlandı (commit'li); R8.7 tamamlandı (yeni site `/`'de; eski landing `/landing-old`, `/landing-next` arşivde); R8.8 tamamlandı (commit'li, migration yok); R8.9 tamamlandı (şablon tarih açığı 2026-10-02'de kapatıldı, `80ca02a`); R9 tamamlandı (2026-10-02, commit'li; migration 0055 prod'da); R9.x kapandı (2026-10-02, commit'li: R9.1, R9.2, R9.4, R9.5, R9.8 yapıldı, R9.7 ölçüldü — değişiklik gerekmedi, R9.3 ölçümde değmez; migration 0056 prod'da; R9.6 R11'e taşındı); R10 tamamlandı (2026-10-02, 3 oturum, commit'li; 1 Medium düzeltildi = güvenlik başlıkları `next.config.ts`; 5 Low → R10.1–R10.5 promptları; ayrıntı gitignored `SECURITY_AUDIT_2026-10-02.md`; bağımlılık yükseltmeleri Hakan'a); R11 tamamlandı (2026-10-12: CLI 0.1.12 npm `latest`, masaüstü 0.1.20, web `41f7628`; yayın sonrası test notu R11 sonunda).** **R10.2–R10.5 kapandı (2026-12-04, web; R10.3 bir sonraki Android derlemesiyle).** Her prompt bitince
 > kendi bölümünün sonuna "Tamamlandı" notu düşer; bu satırı da güncelle.
 
 Hazırlanma tarihi: 2026-09-26. Kaynak: Hakan'ın "RemnusV2 Revizeler" listesi (18 madde +
@@ -2856,6 +2856,16 @@ token'ına bağla; deep-link redemption'da nonce eşleşmezse reddet. Ya da en a
 gerekebilir — küçükse yap, büyükse Hakan'a sor. R11 Birikenler (src-tauri dokunulursa).
 ```
 
+### ✅ R10.2 Tamamlandı (2026-12-04, yalnız sunucu — masaüstü sürümü gerekmedi)
+
+Bağlama sunucuda: giriş ekranı (webview) `device_id`'yi `remnus_desktop_login` çerezine yazar
+(`rememberDesktopLogin`, path `/api/auth/client-activate`, 15 dk); `client-bridge` token'a `did` ekler;
+`client-activate` çerezi okur (URL'den asla), `client-token` authorize `payload.did === device` ister,
+çerez her durumda silinir. Giriş ekranı web'den geldiği için kurulu tüm masaüstü sürümleri bunu hemen
+alır; Rust'taki `remnus://auth` işleyicisi duruyor ama dışarıdan gelen link artık `/login?error=token`.
+Test: `.playwright-mcp/r10/r102-desktop.cjs` (meşru akış, çerezsiz/başka çerezli yabancı token, `did`
+siz eski token — hepsi PASS).
+
 # R10.3 — Android: oturum taşıyan kabukta `allowBackup` kapat
 
 > Low. Kaynak: R10 Oturum C (rapor → "Bulgu R10-6"). `android/`'a dokunur → yayınlama.
@@ -2866,6 +2876,14 @@ Uygulama remnus.com'u yüklüyor; WebView oturum verisi yedekle çıkarılabilir
 Yap: `android:allowBackup="false"` (gerekiyorsa `dataExtractionRules`/`fullBackupContent` ile
 ince ayar). Kabuk yeniden derleme/yayın gerektirir — yalnız bir sonraki mobil sürümle.
 ```
+
+### ✅ R10.3 Tamamlandı (2026-12-04, kod — bir sonraki Android derlemesiyle yayına çıkar)
+
+`AndroidManifest.xml`: `allowBackup="false"`, `fullBackupContent="false"`,
+`dataExtractionRules="@xml/data_extraction_rules"` (yeni dosya: bulut yedeği ve cihazdan cihaza
+aktarımda tüm alanlar hariç — Android 12+ yalnız `allowBackup=false` ile aktarımı sürdürür).
+`npm run cap:sync` temiz (Capacitor 8.6.3, izlenen dosya değişmedi). Bu makinede Android SDK yok:
+APK derlemesi/telefon testi Hakan'da.
 
 # R10.4 — MCP: "yok" ile "erişemezsin"i tek hata metnine indir (varlık oracle'ı)
 
@@ -2883,6 +2901,15 @@ aynı birleşik metni yüzeye çıkarsın. Test: `.playwright-mcp/r10/oracle.mjs
 düzeltmeden sonra PASS beklenir).
 ```
 
+### ✅ R10.4 Tamamlandı (2026-12-04)
+
+`services/workspace.ts` → `NOT_FOUND_OR_DENIED = 'Not found or access denied'`: `getAnyPageById`,
+`getRelatedPages`, `updatePageById`, `deleteItemFromWorkspace` (satır yolu da tek sorguda) ve
+`services/knowledge.ts` `resolveKnowledgeItem` artık yok/yabancı ayırmıyor. MCP sarmalayıcıları mesajı
+olduğu gibi geçirdiği için ayrıca değişmedi. Test: `oracle.mjs` 5/5 PASS (önce 3 FAIL), ek
+`oracle2.mjs` 8/8 (yabancı satır + `delete_page`); `test:mcp-agent-contract`, `test:bulk-contract`,
+`test:agent-access`, `test:trash-links` geçti.
+
 # R10.5 — Rate limiting + sertleştirme kalemleri
 
 > Low + öneriler. Kaynak: R10 Oturum B (rapor → "Bulgu R10-3" + başlık notları).
@@ -2898,6 +2925,17 @@ OAuth/Tauri origin'lerini sayıp dev'de test ederek, `'unsafe-inline'`siz; (b) H
 düzeyinde servis edildiğini teyit (includeSubDomains ancak tüm subdomain HTTPS iken); (c) login için
 açık same-origin `redirect` callback (savunma derinliği).
 ```
+
+### ✅ R10.5 Tamamlandı (2026-12-04)
+
+Ortak `src/lib/server/rateLimit.ts` (`createRateLimiter`, `clientIp`); MCP ve iletişim formu buna taşındı.
+Yeni sınırlar: `/api/oauth/register` 30/saat/IP + alan sınırları (16 KB gövde, ad 200, ≤10 URI ×2048,
+≤5 tip); yeni demo hesabı 20/10 dk/IP (`Errors.demoRateLimited`, 8 dil); `/api/install/poll` ve
+`/api/auth/client-poll` 120/dk/IP — aşınca 429 ama gövde yine `{ ready: false }` (CLI ve giriş ekranı
+beklemeyi sürdürür). (b) HSTS teyit: Vercel `max-age=63072000` veriyor (apex + www), uygulama eklemiyor.
+(c) `auth.config.ts` → `callbacks.redirect` açıkça aynı-origin. (a) Tam CSP bilinçli eklenmedi:
+`'unsafe-inline'`siz `script-src` nonce ister, bu da her sayfayı dinamik yapar — maliyeti kazancından
+büyük. Test: `.playwright-mcp/r10/r105-unit.mts` (20/20), `r105-http.mjs` (14/14), `r105-demo.cjs`.
 
 ---
 

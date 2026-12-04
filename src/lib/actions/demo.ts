@@ -3,13 +3,15 @@ import { db } from '@/db';
 import { users, workspaceMembers, demoSessions } from '@/db/schema';
 import { eq, ne, and, lt } from 'drizzle-orm';
 import { encode } from '@auth/core/jwt';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
 import { auth } from '@/auth';
 import { createDemoSeedData } from '@/lib/seed';
 import { deleteWorkspaceData } from '@/lib/services/workspaceDeletion';
 import { getRequestLocale } from '@/i18n/requestLocale';
 import { getSampleText } from '@/lib/starterContent';
+import { clientIp, createRateLimiter } from '@/lib/server/rateLimit';
 
 // Each "Try the demo" click provisions its OWN throwaway demo account
 // (`demo+<uuid>@remnus.com`, role 'demo') with a freshly seeded workspace.
@@ -21,6 +23,10 @@ const DEMO_EMAIL_DOMAIN = 'remnus.com';
 const DEMO_USER_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 // Cap the work done per login so a flood of demos can't make one request slow.
 const DEMO_CLEANUP_LIMIT = 25;
+// Every new demo writes a user and a seeded workspace without anyone signing in, so
+// new demos are capped per IP (V2 R10.5). Generous enough for a room of people on one
+// network trying it at once; a returning visitor reuses their demo and is not counted.
+const demoLimiter = createRateLimiter({ limit: 20, windowMs: 10 * 60 * 1000 });
 
 // Delete a demo user and everything they own. Workspaces have no FK to the user
 // (ownership lives in workspace_members), so they must be removed explicitly via
@@ -83,6 +89,10 @@ export async function loginAsDemo(_prevState: unknown, _formData: FormData): Pro
 
   if (realUsers.length === 0) {
     return { error: 'Demo mode is not available yet. Please create an account first.' };
+  }
+
+  if (!demoLimiter.allow(clientIp(await headers()))) {
+    return { error: (await getTranslations('Errors'))('demoRateLimited') };
   }
 
   // Reap expired demo accounts so the table doesn't grow unbounded.

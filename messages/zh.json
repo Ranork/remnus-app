@@ -1345,6 +1345,7 @@
     "contactFormMissingFields": "请填写姓名、邮箱和留言内容。",
     "contactFormInvalidEmail": "请输入有效的邮箱地址。",
     "contactFormRateLimited": "最近发送的消息过多，请稍后再试。",
+    "demoRateLimited": "您的网络启动的演示过多，请几分钟后再试。",
     "contactFormSendFailed": "消息发送失败，请重试或直接给我们发邮件。",
     "viewerCannotWrite": "你在该工作区的角色是只读，因此无法以写入权限连接。",
     "agentLimitReachedJoin": "该工作区的智能体名额已满。请让所有者腾出一个名额或升级方案。",

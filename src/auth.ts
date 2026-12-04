@@ -62,13 +62,17 @@ export const { handlers, auth: authWithWorkspaceLock, signIn, signOut, unstable_
     // Tauri deep-link callback exchanges it here for a full session.
     Credentials({
       id: 'client-token',
-      credentials: { token: { type: 'text' } },
-      async authorize({ token }) {
+      // `device`: the DESKTOP_LOGIN_COOKIE the activation route read from the request.
+      credentials: { token: { type: 'text' }, device: { type: 'text' } },
+      async authorize({ token, device }) {
         if (!token || typeof token !== 'string') return null;
+        if (!device || typeof device !== 'string') return null;
         try {
           const secret = new TextEncoder().encode(process.env.AUTH_SECRET);
           const { payload } = await jwtVerify(token, secret, { audience: 'client-auth' });
           if (!payload.sub) return null;
+          // Only the app window that started this sign-in may finish it (V2 R10.2).
+          if (payload.did !== device) return null;
           const [user] = await db
             .select()
             .from(users)
