@@ -102,7 +102,7 @@ Server-hosted commands: `summarize-page`, `weekly-status-report`, `kanban-triage
 *   **Self-host:** local CLI, Docker Compose, or Vercel/Railway.
 
 ## 7. Tech stack (summary)
-*   Next.js 16.2.6, React 19.2, TypeScript 5.
+*   Next.js 16.4.6, React 19.2, TypeScript 5.
 *   SQLite (`@libsql/client`, Turso) + Drizzle ORM.
 *   Auth.js v5 + an RFC 7591 dynamic client registration server.
 *   Tiptap v3 (rich text editor), TanStack Query, Tailwind CSS.

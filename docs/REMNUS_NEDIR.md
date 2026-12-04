@@ -102,7 +102,7 @@ Sunucu tarafında barınan komutlar: `summarize-page`, `weekly-status-report`, `
 *   **Self-Host:** Lokal CLI, Docker Compose veya Vercel/Railway.
 
 ## 7. Teknoloji Yığını (Özet)
-*   Next.js 16.2.6, React 19.2, TypeScript 5.
+*   Next.js 16.4.6, React 19.2, TypeScript 5.
 *   SQLite (`@libsql/client`, Turso) + Drizzle ORM.
 *   Auth.js v5 + RFC 7591 dynamic client registration sunucusu.
 *   Tiptap v3 (Rich text editör), TanStack Query, Tailwind CSS.

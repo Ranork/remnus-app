@@ -1,9 +1,9 @@
 # Tech Stack
 
-Last verified: 2026-07-14
+Last verified: 2026-12-04
 Primary sources: `package.json`, `package-lock.json`, `next.config.ts`, `tsconfig.json`, `src/db/schema.ts`
 
-- **Framework:** Next.js 16.2.6 (App Router) — React 19, TypeScript 5
+- **Framework:** Next.js 16.4.6 (App Router) — React 19, TypeScript 5. 16.2.6 → 16.4.6 on 2026-12-04 (PR #8, security: image optimizer/`use cache`/Server Action advisories; sharp 0.35.6, postcss 8.5.23). `eslint-config-next` 16.4 adds the warning `@next/next/no-location-assign-relative-destination` — the 5 hits are deliberate hard navigations (`/w/<id>`, `/api/auth/client-activate`, sign-out paths), leave them.
 - **Styling:** TailwindCSS v4 (`@tailwindcss/postcss`), Lucide React v1.16
 - **Fonts:** loaded in `src/app/layout.tsx` via `next/font/google`, exposed as `@theme` vars in `globals.css` — `--font-sans` = **Onest** (UI/body), `--font-mono` = **JetBrains Mono** (code), `--font-serif` = **Fraunces** (display/headings, normal+italic; used as `font-serif italic` on landing accents). Underlying CSS vars: `--font-onest`/`--font-jetbrains-mono`/`--font-fraunces`.
 - **Database:** SQLite local (`file:local.db`) via `@libsql/client` v0.17; Drizzle ORM + Cloudinary (image uploads, `POST /api/upload`, env: CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET) v0.45

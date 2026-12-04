@@ -77,6 +77,8 @@ If you prefer to run Remnus using Docker:
    ```
 4. Access Remnus at `http://localhost:3000`. The SQLite database will be persisted automatically using a Docker volume.
 
+Behind a reverse proxy (nginx, Caddy, Traefik), set `NEXT_PUBLIC_APP_URL` to your public URL and have the proxy forward `X-Forwarded-Host` and `X-Forwarded-Proto`. MCP OAuth discovery advertises the host from those headers; without them agents are pointed at `http://localhost:3000`.
+
 ### Deploy
 
 [![Deploy to Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Ranork/remnus-app)
@@ -163,7 +165,7 @@ Swap `--client` for `cursor`, `vscode`, `codex`, `windsurf`, etc. Either way, th
 
 ## Tech Stack
 
-- **Framework:** Next.js 16.2.6 (App Router)
+- **Framework:** Next.js 16.4.6 (App Router)
 - **Database:** SQLite via Drizzle ORM + `@libsql/client` (Turso-compatible)
 - **Auth:** Auth.js v5 — Google & GitHub OAuth
 - **Styling:** Tailwind CSS + Lucide icons

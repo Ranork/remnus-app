@@ -112,7 +112,7 @@ Repository monorepo değildir. Ana npm uygulamasına ek olarak dağıtım için 
 
 ## Architecture summary
 
-- Next.js 16.2.6 App Router, React 19.2, strict TypeScript 5; ana route'lar `src/app/[locale]/` altındadır.
+- Next.js 16.4.6 App Router, React 19.2, strict TypeScript 5; ana route'lar `src/app/[locale]/` altındadır.
 - next-intl v4, `localePrefix: 'never'`; locale cookie/header/fallback ile çözülür.
 - Auth.js v5 config'i edge-safe `src/auth.config.ts` ve DB kullanan `src/auth.ts` olarak ayrıdır.
 - SQLite/Turso + Drizzle ORM; dinamik database property'leri EAV yerine JSON kolonlarında tutulur.
