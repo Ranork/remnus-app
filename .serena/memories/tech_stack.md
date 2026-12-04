@@ -7,7 +7,9 @@ Primary sources: `package.json`, `package-lock.json`, `next.config.ts`, `tsconfi
 - **Styling:** TailwindCSS v4 (`@tailwindcss/postcss`), Lucide React v1.16
 - **Fonts:** loaded in `src/app/layout.tsx` via `next/font/google`, exposed as `@theme` vars in `globals.css` — `--font-sans` = **Onest** (UI/body), `--font-mono` = **JetBrains Mono** (code), `--font-serif` = **Fraunces** (display/headings, normal+italic; used as `font-serif italic` on landing accents). Underlying CSS vars: `--font-onest`/`--font-jetbrains-mono`/`--font-fraunces`.
 - **Database:** SQLite local (`file:local.db`) via `@libsql/client` v0.17; Drizzle ORM + Cloudinary (image uploads, `POST /api/upload`, env: CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET) v0.45
-- **Auth:** Auth.js v5 beta (`next-auth@^5.0.0-beta.31`) + `@auth/drizzle-adapter`; bcryptjs v3
+- **Auth:** Auth.js v5 beta (`next-auth@^5.0.0-beta.32`, `@auth/core` 0.41.3) + `@auth/drizzle-adapter` 1.11.3; bcryptjs v3
+- **Mail:** nodemailer 10 (SES v2 transport in `src/lib/email/send.ts`); `overrides.nodemailer = "$nodemailer"` because Auth.js's optional peer still says `^7 || ^8` (no Email provider is used)
+- **Security pass 2026-12-04:** MCP SDK 1.32.2 (4 MiB body / 100-message batch limits apply only when the transport parses the body — `runMcpRequest` hands it `parsedBody`), zod 4.6.7, posthog-js 1.457, Capacitor 8.6.3 (the native fix reaches phones only with a new Android/iOS build), transitive fixes via `npm audit fix` + three build/CLI-only `overrides` (tar 8 for `@capacitor/cli`, serialize-javascript 7 for workbox's terser plugin — inert under Turbopack builds, esbuild 0.25 for drizzle-kit's esbuild-kit loader). `mcpb/server` lockfile audited separately (express 4.22.3, undici).
 - **i18n:** next-intl v4 (App Router native); `localePrefix: 'never'`; 8 locales (en/tr/hi/es/fr/de/zh/ru)
 - **Editor:** Tiptap v3 (StarterKit, Markdown, TaskList, Table, Suggestion, BubbleMenu, Placeholder)
 - **State/Cache:** TanStack Query v5 (staleTime 60s, gcTime 5min, no window-focus refetch)
@@ -19,6 +21,6 @@ Primary sources: `package.json`, `package-lock.json`, `next.config.ts`, `tsconfi
 ## Version Pins That Matter
 - `next-auth` is **beta** — API differs from stable v4
 - `next-intl` is **v4** — App Router native API, not the v3 Pages Router pattern
-- Tiptap is **v3** — `@tiptap/markdown` v3 API, `renderMarkdown` is a direct extension field
+- Tiptap is **v3** — `@tiptap/markdown` v3 API, `renderMarkdown` is a direct extension field. **Held at 3.23.4, pinned exactly in package.json** (2026-12-04; `npm audit fix --force` would move it — don't): 3.30.6–3.35.1 add a leading space to code/paragraphs inside ordered list items on every save (`collectOrderedListItems` contentIndent omits the `.`), 3.30.5 turns a "No. …" paragraph into a list. Its two open advisories are in code paths no extension here uses. Upgrade only after an A/B markdown round trip (old vs new, second pass must equal the first) — see AGENTS.md → Technology Stack.
 - TailwindCSS is **v4** — config via `@theme` in `globals.css`, not `tailwind.config.js`
 - Next.js is **16.x** — may have breaking changes vs training data; check `node_modules/next/dist/docs/`
