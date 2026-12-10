@@ -9,6 +9,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -92,20 +93,23 @@ export default function ReminderButton({
         </DropdownMenuTrigger>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel>{t('menuTitle')}</DropdownMenuLabel>
-        <DropdownMenuCheckboxItem checked={!on} closeOnClick onCheckedChange={() => choose(null)}>
-          {t('off')}
-        </DropdownMenuCheckboxItem>
-        {offsetsFor(column.type).map((minutes) => (
-          <DropdownMenuCheckboxItem
-            key={minutes}
-            checked={offset === minutes}
-            closeOnClick
-            onCheckedChange={() => choose(minutes)}
-          >
-            {offsetLabel(t, column.type, minutes)}
+        {/* A GroupLabel must sit inside a Menu.Group — Base UI throws when the menu opens otherwise. */}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{t('menuTitle')}</DropdownMenuLabel>
+          <DropdownMenuCheckboxItem checked={!on} closeOnClick onCheckedChange={() => choose(null)}>
+            {t('off')}
           </DropdownMenuCheckboxItem>
-        ))}
+          {offsetsFor(column.type).map((minutes) => (
+            <DropdownMenuCheckboxItem
+              key={minutes}
+              checked={offset === minutes}
+              closeOnClick
+              onCheckedChange={() => choose(minutes)}
+            >
+              {offsetLabel(t, column.type, minutes)}
+            </DropdownMenuCheckboxItem>
+          ))}
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <p className="px-2.5 pt-1 pb-1.5 text-xs leading-relaxed text-fg-3">{t('menuHint')}</p>
       </DropdownMenuContent>
