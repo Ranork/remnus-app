@@ -13,6 +13,7 @@ import PageIcon from './PageIcon';
 import PageProvenanceLine from './PageProvenance';
 import SaveStatus, { type SaveState } from './SaveStatus';
 import PageActionsMenu from './PageActionsMenu';
+import { CardReminderButton } from './reminders/CardReminder';
 import { ConfirmDialog } from './ConfirmDialog';
 import { IconPicker, PageHistoryModal, PageMarkdownDialog, ShareModal } from './lazyDialogs';
 import PageFloat, { CommentsJumpLink, type PageFloatPanel } from './PageFloat';
@@ -369,6 +370,17 @@ const PageEditor = forwardRef<PageEditorHandle, PageEditorProps>(function PageEd
           <div className="flex items-center gap-1">
             <SaveStatus state={saveState} className="mr-1" />
             {!canEdit && <ViewOnlyBadge className="mr-1" />}
+            {/* The viewer's own reminder on this card (a viewer can be reminded too). */}
+            {initialPage.reminders && (
+              <CardReminderButton
+                databaseId={database.id}
+                pageId={initialPage.id}
+                title={pageTitle}
+                schema={database.schema ?? []}
+                state={initialPage.reminders}
+                onSaved={(card) => patchPageCache({ reminders: { ...initialPage.reminders, card } })}
+              />
+            )}
             <PageActionsMenu
               widthMode={widthMode}
               onWidthChange={(w) => { setWidthMode(w); localStorage.setItem(`page-width-${initialPage.id}`, w); }}

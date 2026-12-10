@@ -869,7 +869,7 @@ export const pushSubscriptions = sqliteTable('push_subscriptions', {
   index('push_subscriptions_user_id_idx').on(table.userId),
 ]);
 
-// What has been sent, so a reminder goes out once per channel ('push' | 'desktop')
+// (Legacy since 0058 — read only; see `reminderSends`.) What has been sent, so a reminder goes out once per channel ('push' | 'desktop')
 // even though the cron and the desktop poll look at overlapping windows. `fire_at`
 // is part of the key: moving a card to a new time earns it a new reminder.
 export const reminderDeliveries = sqliteTable('reminder_deliveries', {
@@ -881,4 +881,41 @@ export const reminderDeliveries = sqliteTable('reminder_deliveries', {
 }, (table) => [
   primaryKey({ columns: [table.ruleId, table.pageId, table.fireAt, table.channel] }),
   index('reminder_deliveries_delivered_at_idx').on(table.deliveredAt),
+]);
+
+// ── Card reminders (migration 0058) ───────────────────────────────────────────
+// A person's own reminder on ONE card (a database row), on top of — or instead of —
+// their column rule above. `offsetMinutes` null = muted: this card stays silent even
+// while the column rule is on. A card row overrides every column rule of its owner for
+// that card. `columnId` is the date column the reminder counts from. Like the rules,
+// per user: no one else sees it. See AGENTS.md → **Reminders and notifications**.
+export const cardReminders = sqliteTable('card_reminders', {
+  id:            text('id').primaryKey(),
+  userId:        text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  databaseId:    text('database_id').notNull().references(() => databases.id, { onDelete: 'cascade' }),
+  pageId:        text('page_id').notNull().references(() => pages.id, { onDelete: 'cascade' }),
+  columnId:      text('column_id').notNull(),
+  offsetMinutes: integer('offset_minutes'),
+  timezone:      text('timezone').notNull().default('UTC'),
+  createdAt:     integer('created_at', { mode: 'timestamp' }).notNull(),
+  updatedAt:     integer('updated_at', { mode: 'timestamp' }).notNull(),
+}, (table) => [
+  uniqueIndex('card_reminders_user_page_unique').on(table.userId, table.pageId),
+  index('card_reminders_page_id_idx').on(table.pageId),
+  index('card_reminders_database_id_idx').on(table.databaseId),
+]);
+
+// The one ledger of what went out since 0058: one notification per person, card, fire
+// time and channel, whichever rule (column or card) produced it — so turning a card
+// override on or off around a fire time cannot send the same reminder twice.
+// `reminder_deliveries` (0057) is still read for what it recorded before, never written.
+export const reminderSends = sqliteTable('reminder_sends', {
+  userId:      text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  pageId:      text('page_id').notNull(),
+  fireAt:      integer('fire_at').notNull(),
+  channel:     text('channel').notNull(),
+  deliveredAt: integer('delivered_at', { mode: 'timestamp' }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.userId, table.pageId, table.fireAt, table.channel] }),
+  index('reminder_sends_delivered_at_idx').on(table.deliveredAt),
 ]);

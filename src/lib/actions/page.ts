@@ -14,6 +14,7 @@ import { exdateOccurrenceForPage } from '@/lib/services/recurrence';
 import { syncPageLinks, removeOutgoingPageLinks } from '@/lib/services/pageLinks';
 import { touchWorkspaces } from '@/lib/services/changeVersion';
 import { getPageProvenance } from '@/lib/services/pageProvenance';
+import { getCardReminderState } from '@/lib/services/reminders';
 import { coerceRowValues, extractRowContent, assignOptionColors, type DatabaseColumn } from '@/lib/utils/propertyCoercion';
 import { rowDefaults } from '@/lib/utils/rowDefaults';
 import { BULK_ROWS_PER_CALL } from '@/lib/constants/bulkRows';
@@ -182,17 +183,22 @@ export async function getPage(id: string) {
   if (!row) return undefined;
 
   const { userId, workspaceId } = await assertDatabaseAccess(row.databaseId);
-  // The line under the title (V2 R8.8). Best-effort: a failure costs the line, not the page.
-  const provenance = await getPageProvenance({
-    workspaceId,
-    itemId: row.id,
-    itemType: 'database_row',
-    title: row.title,
-    content: row.content ?? '',
-    viewerId: userId,
-    rowStamp: { at: row.agentEditedAt, agentName: row.agentName, tokenName: row.agentTokenName },
-  }).catch(() => null);
-  return { ...row, provenance };
+  // The line under the title (V2 R8.8) and the viewer's own reminder state for the card's
+  // bell — read here so the bell costs no action of its own. Both best-effort: a failure
+  // costs the line or the bell, not the page.
+  const [provenance, reminders] = await Promise.all([
+    getPageProvenance({
+      workspaceId,
+      itemId: row.id,
+      itemType: 'database_row',
+      title: row.title,
+      content: row.content ?? '',
+      viewerId: userId,
+      rowStamp: { at: row.agentEditedAt, agentName: row.agentName, tokenName: row.agentTokenName },
+    }).catch(() => null),
+    getCardReminderState(userId, row.databaseId, row.id).catch(() => null),
+  ]);
+  return { ...row, provenance, reminders };
 }
 
 export async function updatePageContent(id: string, content: string) {

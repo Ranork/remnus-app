@@ -9,16 +9,21 @@ import { assertWorkspaceLockAllows } from '@/lib/auth/workspaceLock';
 import { isAcceptablePushEndpoint, vapidKeysFromEnv } from '@/lib/push/webPush';
 import { isValidTimeZone } from '@/lib/reminders/schedule';
 import {
+  deleteCardReminder,
+  deleteCardReminderFor,
   deletePushSubscription,
   deleteReminderRule,
   deleteReminderRuleFor,
   getReminderRule,
   hasPushSubscription,
+  listCardReminders,
   listReminderRules,
   savePushSubscription,
   sendTestPush,
+  setCardReminder,
   updateReminderTimezone,
   upsertReminderRule,
+  type CardReminderSummary,
   type ReminderRuleSummary,
 } from '@/lib/services/reminders';
 
@@ -74,10 +79,40 @@ export async function setMyReminder(input: {
   await upsertReminderRule({ userId: user.id, databaseId: input.databaseId, columnId: input.columnId, offsetMinutes: input.offsetMinutes, timezone });
 }
 
+/**
+ * Sets the person's reminder on ONE card. `choice`: 'inherit' removes it (the card follows
+ * the calendar's reminder again), 'off' mutes the card, a number is minutes before.
+ */
+export async function setMyCardReminder(input: {
+  databaseId: string;
+  pageId: string;
+  columnId: string;
+  choice: 'inherit' | 'off' | number;
+  timezone: string;
+}): Promise<void> {
+  const user = await assertCanReadDatabase(input.databaseId);
+  if (typeof input.pageId !== 'string' || typeof input.columnId !== 'string') throw new Error('Card not found');
+  if (input.choice === 'inherit') {
+    await deleteCardReminderFor(user.id, input.pageId);
+    return;
+  }
+  if (input.choice !== 'off' && !Number.isInteger(input.choice)) throw new Error('Unsupported reminder time');
+  const timezone = isValidTimeZone(input.timezone) ? input.timezone : 'UTC';
+  await setCardReminder({
+    userId: user.id,
+    databaseId: input.databaseId,
+    pageId: input.pageId,
+    columnId: input.columnId,
+    offsetMinutes: input.choice === 'off' ? null : input.choice,
+    timezone,
+  });
+}
+
 export type NotificationSettings = {
   /** Null when the server has no VAPID keys: push cannot be offered at all. */
   vapidPublicKey: string | null;
   rules: ReminderRuleSummary[];
+  cards: CardReminderSummary[];
   /** Whether this browser's subscription (if any) is registered to this person. */
   subscribed: boolean;
 };
@@ -86,17 +121,24 @@ export type NotificationSettings = {
 export async function getNotificationSettings(input: { endpoint?: string | null; timezone?: string | null }): Promise<NotificationSettings> {
   const user = await getCurrentUser();
   if (input.timezone && isValidTimeZone(input.timezone)) await updateReminderTimezone(user.id, input.timezone);
-  const [rules, subscribed] = await Promise.all([
+  const [rules, cards, subscribed] = await Promise.all([
     listReminderRules(user.id),
+    listCardReminders(user.id),
     input.endpoint && isAcceptablePushEndpoint(input.endpoint) ? hasPushSubscription(user.id, input.endpoint) : Promise.resolve(false),
   ]);
-  return { vapidPublicKey: vapidKeysFromEnv()?.publicKey ?? null, rules, subscribed };
+  return { vapidPublicKey: vapidKeysFromEnv()?.publicKey ?? null, rules, cards, subscribed };
 }
 
 export async function removeMyReminder(ruleId: string): Promise<void> {
   const user = await getCurrentUser();
   if (typeof ruleId !== 'string') return;
   await deleteReminderRule(user.id, ruleId);
+}
+
+export async function removeMyCardReminder(id: string): Promise<void> {
+  const user = await getCurrentUser();
+  if (typeof id !== 'string') return;
+  await deleteCardReminder(user.id, id);
 }
 
 export type SubscriptionInput = {

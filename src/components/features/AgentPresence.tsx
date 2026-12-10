@@ -124,18 +124,11 @@ export function AgentDisc({ agent, live = false, size = 20 }: { agent?: Pick<Pre
 const CARD_AGENTS = 3;
 
 /**
- * Who worked here lately, for the top of the sidebar's agents card: each connection
- * with its brand, and either "working" (a call in the last 3 minutes — the window the
- * heartbeat polls closely in) with its last call and target, or how long ago it last
- * called. Renders spans only: the card around it is one button.
- *
- * The heartbeat also knows when an agent is active that this render has not seen yet
- * (one that has only read since). With a single connection in the window that is
- * almost surely it; with several it would be a guess, so the card says "an agent".
+ * What the agents card shows, aged on the shared clock: the connections in the window,
+ * which of them is working, and whether the heartbeat saw an agent this render has not.
+ * The full rows and the card's one-row form read the same view, so they never disagree.
  */
-export function AgentPresenceRows({ presence, hiddenWorkspaceIds }: { presence: AgentPresence; hiddenWorkspaceIds?: Set<string> }) {
-  const t = useTranslations('Workspace');
-  const locale = useLocale();
+export function usePresenceView(presence: AgentPresence, hiddenWorkspaceIds?: Set<string>) {
   const now = useServerNow(presence.at);
   const heartbeat = useAgentHeartbeat();
 
@@ -149,7 +142,35 @@ export function AgentPresenceRows({ presence, hiddenWorkspaceIds }: { presence: 
   const inferred = heartbeatOnly && agents.length === 1 ? agents[0].key : null;
   const unnamed = heartbeatOnly && !inferred;
 
-  if (agents.length === 0 && !unnamed) return null;
+  return {
+    now,
+    agents,
+    isWorking,
+    inferred,
+    unnamed,
+    /** Anything to show at all. */
+    visible: agents.length > 0 || unnamed,
+    /** An agent is working right now (by this render or the heartbeat). */
+    live: anyWorking || heartbeat,
+  };
+}
+
+/**
+ * Who worked here lately, for the top of the sidebar's agents card: each connection
+ * with its brand, and either "working" (a call in the last 3 minutes — the window the
+ * heartbeat polls closely in) with its last call and target, or how long ago it last
+ * called. Renders spans only: the card around it is one button.
+ *
+ * The heartbeat also knows when an agent is active that this render has not seen yet
+ * (one that has only read since). With a single connection in the window that is
+ * almost surely it; with several it would be a guess, so the card says "an agent".
+ */
+export function AgentPresenceRows({ presence, hiddenWorkspaceIds }: { presence: AgentPresence; hiddenWorkspaceIds?: Set<string> }) {
+  const t = useTranslations('Workspace');
+  const locale = useLocale();
+  const { now, agents, isWorking, inferred, unnamed, visible } = usePresenceView(presence, hiddenWorkspaceIds);
+
+  if (!visible) return null;
 
   return (
     <span className="block px-1 pt-1 pb-1.5">
@@ -188,6 +209,36 @@ export function AgentPresenceRows({ presence, hiddenWorkspaceIds }: { presence: 
           </span>
         );
       })}
+    </span>
+  );
+}
+
+/**
+ * The presence rows folded into one line, for the agents card's one-row form where
+ * there is no AI Agents row to name the card (a project window): the latest agent with
+ * "working" or how long ago, and how many more worked here lately.
+ */
+export function AgentPresenceLine({ presence }: { presence: AgentPresence }) {
+  const t = useTranslations('Workspace');
+  const locale = useLocale();
+  const { now, agents, isWorking, inferred, unnamed, visible } = usePresenceView(presence);
+  if (!visible) return null;
+
+  const lead = unnamed ? undefined : agents[0];
+  const working = unnamed || (!!lead && (isWorking(lead) || lead.key === inferred));
+  const more = unnamed ? agents.length : agents.length - 1;
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      <AgentDisc agent={lead} live={working} />
+      <span className="min-w-0 truncate text-ui font-medium text-fg">
+        {lead ? agentLabel(lead, t('presenceUnknownAgent')) : t('presenceSomeAgent')}
+      </span>
+      {more > 0 && <span className="shrink-0 text-xs text-fg-3 tabular-nums">+{more}</span>}
+      {working ? (
+        <WorkingLabel label={t('presenceWorking')} />
+      ) : (
+        lead && <span className="ml-auto shrink-0 text-xs text-fg-3">{formatAgo(now - lead.lastAt, locale)}</span>
+      )}
     </span>
   );
 }

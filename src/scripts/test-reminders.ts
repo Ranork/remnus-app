@@ -8,7 +8,9 @@
  *  - Web Push: the RFC 8291 test vector, an encrypt → decrypt round trip, a VAPID token
  *    that verifies with the public key, and the push-service allowlist;
  *  - against a database: which rows are due for whom (members only, done cards skipped,
- *    nothing from before the rule existed) and that a delivery is claimed once per channel.
+ *    nothing from before the rule existed) and that a delivery is claimed once per channel;
+ *  - card reminders: one card's own time overrides the calendar rule, a muted card stays
+ *    silent, a card fires with no rule at all, and an override never sends twice.
  *
  * **Local only.** It writes workspaces and deletes them again; it refuses a non-`file:` URL.
  *
@@ -29,6 +31,7 @@ import {
   localDateString,
   offsetLabel,
   parseEventTime,
+  pickReminderColumn,
 } from '@/lib/reminders/schedule';
 import { reminderText } from '@/lib/reminders/text';
 import { encryptPayload, generateVapidKeys, isAcceptablePushEndpoint, vapidAuthorization } from '@/lib/push/webPush';
@@ -95,6 +98,21 @@ function clock() {
   const range = candidateDateRange(now - DELIVERY_LOOKBACK_MS, now, 1440, ist);
   const tomorrowEvent = localDateString(now + 1440 * 60_000, ist);
   check('the prefilter spans the day a reminder can be about', range.lo <= tomorrowEvent && tomorrowEvent <= range.hi, show({ range, tomorrowEvent }));
+}
+
+function cardColumn() {
+  console.log('\nwhich column a card reminder counts from:');
+  const schema = [
+    { id: 'title', type: 'text' },
+    { id: 'pub', type: 'datetime' },
+    { id: 'day', type: 'date' },
+  ];
+  check('the card\'s own column first', pickReminderColumn(schema, { cardColumnId: 'day', ruleColumnIds: ['pub'], preferred: 'pub' })?.id === 'day');
+  check('…else the column the calendar reminder is on', pickReminderColumn(schema, { ruleColumnIds: ['day'], preferred: 'pub' })?.id === 'day');
+  check('…else the calendar it was opened from', pickReminderColumn(schema, { preferred: 'day' })?.id === 'day');
+  check('…else the first date column; none without one',
+    pickReminderColumn(schema)?.id === 'pub' && pickReminderColumn([{ id: 'title', type: 'text' }]) === null);
+  check('a column that is not a date never counts', pickReminderColumn(schema, { cardColumnId: 'title' })?.id === 'pub');
 }
 
 function words() {
@@ -302,6 +320,97 @@ async function againstDatabase() {
     const renewed = await svc.savePushSubscription({ userId: outsiderId, endpoint, p256dh: 'keyC', auth: 'authC', locale: 'en', userAgent: null });
     check('its owner can renew the keys', renewed);
 
+    console.log('\ncard reminders:');
+    // The person's zone is Berlin now (UTC+1 in December); the Publish rule is 15 minutes before.
+    const berlin = 'Europe/Berlin';
+    const cardA = await row('Own time', { [publish.id]: '2026-12-12T10:00' }); // 09:00Z
+    const cardB = await row('Muted', { [publish.id]: '2026-12-12T11:00' }); // 10:00Z
+    const cardD = await row('Twice?', { [publish.id]: '2026-12-14T10:00' }); // 09:00Z
+    const cardE = await row('Done card', { [publish.id]: '2026-12-15T10:00', [stage.id]: 'Published' });
+    const cardC = await row('Solo', { [publish.id]: '2026-12-13T10:00' }); // 09:00Z
+    const plain = await row('No card reminder', { [publish.id]: '2026-12-13T10:00' });
+    const cardIn = (pageId: string) => (list: { pageId: string }[]) => list.some((d) => d.pageId === pageId);
+
+    for (const bad of [
+      { pageId: cardA, columnId: stage.id, offsetMinutes: 0 },
+      { pageId: cardA, columnId: publish.id, offsetMinutes: 7 },
+      { pageId: crypto.randomUUID(), columnId: publish.id, offsetMinutes: 15 },
+    ]) {
+      threw = false;
+      try {
+        await svc.setCardReminder({ userId, databaseId: cal.databaseId, timezone: berlin, ...bad });
+      } catch {
+        threw = true;
+      }
+      check(`a card reminder is refused: ${bad.columnId === stage.id ? 'not a date column' : bad.offsetMinutes === 7 ? 'a time the type does not offer' : 'a row not in that database'}`, threw);
+    }
+
+    const setA = await svc.setCardReminder({ userId, databaseId: cal.databaseId, pageId: cardA, columnId: publish.id, offsetMinutes: 60, timezone: berlin });
+    const setA2 = await svc.setCardReminder({ userId, databaseId: cal.databaseId, pageId: cardA, columnId: publish.id, offsetMinutes: 60, timezone: berlin });
+    check('setting a card reminder again replaces it', setA.id === setA2.id);
+    due = await svc.findDueReminders({ now: at('2026-12-12T08:01:00Z'), channel: 'desktop', userId });
+    check('a card\'s own time: due an hour before', due.length === 1 && due[0].pageId === cardA && due[0].source === 'card', show(due.map((d) => [d.title, d.source])));
+    due = await svc.findDueReminders({ now: at('2026-12-12T08:46:00Z'), channel: 'desktop', userId });
+    check('…and the calendar rule (15 minutes) no longer covers that card', !cardIn(cardA)(due), show(due.map((d) => d.title)));
+
+    await svc.setCardReminder({ userId, databaseId: cal.databaseId, pageId: cardB, columnId: publish.id, offsetMinutes: null, timezone: berlin });
+    due = await svc.findDueReminders({ now: at('2026-12-12T09:46:00Z'), channel: 'desktop', userId });
+    check('a muted card stays silent while the calendar rule is on', !cardIn(cardB)(due), show(due.map((d) => d.title)));
+
+    const state = await svc.getCardReminderState(userId, cal.databaseId, cardB);
+    check('the card page reads its own setting and the calendar rules',
+      state.card?.offsetMinutes === null && state.card?.columnId === publish.id
+      && state.rules.some((r) => r.columnId === publish.id && r.offsetMinutes === 15), show(state));
+
+    due = await svc.findDueReminders({ now: at('2026-12-14T08:46:00Z'), channel: 'desktop', userId });
+    const viaRule = due.find((d) => d.pageId === cardD);
+    check('a card with no card reminder follows the calendar rule', !!viaRule && viaRule.source === 'column', show(due.map((d) => d.title)));
+    const claimedRule = viaRule ? await svc.claimDelivery(viaRule, 'desktop') : false;
+    await svc.setCardReminder({ userId, databaseId: cal.databaseId, pageId: cardD, columnId: publish.id, offsetMinutes: 15, timezone: berlin });
+    due = await svc.findDueReminders({ now: at('2026-12-14T08:47:00Z'), channel: 'desktop', userId });
+    const claimedCard = viaRule ? await svc.claimDelivery({ userId, pageId: cardD, fireAt: viaRule.fireAt }, 'desktop') : true;
+    check('an override at the same time does not send it twice', claimedRule && !cardIn(cardD)(due) && !claimedCard, show({ claimedRule, claimedCard, due: due.map((d) => d.title) }));
+
+    await svc.setCardReminder({ userId, databaseId: cal.databaseId, pageId: cardE, columnId: publish.id, offsetMinutes: 60, timezone: berlin });
+    due = await svc.findDueReminders({ now: at('2026-12-15T08:01:00Z'), channel: 'desktop', userId });
+    check('a card marked done is skipped by its own reminder too', !cardIn(cardE)(due), show(due.map((d) => d.title)));
+
+    const cards = await svc.listCardReminders(userId);
+    check('the settings list names each card, its calendar and column',
+      cards.length === 4 && cards.some((c) => c.pageTitle === 'Muted' && c.offsetMinutes === null && c.columnName === 'Publish' && c.databaseName === 'Content calendar'),
+      show(cards.map((c) => [c.pageTitle, c.offsetMinutes])));
+    const byRow = await svc.listCardRemindersFor(userId, cal.databaseId);
+    check('the calendar reads them by row', byRow[cardA]?.offsetMinutes === 60 && byRow[cardB]?.offsetMinutes === null);
+
+    // Re-arming: the calendar rule already announced this card 15 minutes before; picking
+    // "30 minutes before" afterwards (a time already past) must not send a second notice.
+    const cardF = await row('Re-armed', { [publish.id]: '2026-12-16T10:00' }); // 09:00Z
+    due = await svc.findDueReminders({ now: at('2026-12-16T08:46:00Z'), channel: 'desktop', userId });
+    const firstF = due.find((d) => d.pageId === cardF);
+    const claimedF = firstF ? await svc.claimDelivery(firstF, 'desktop') : false;
+    await svc.setCardReminder({ userId, databaseId: cal.databaseId, pageId: cardF, columnId: publish.id, offsetMinutes: 30, timezone: berlin });
+    await db.run(sql`UPDATE card_reminders SET created_at = ${Math.floor(at('2026-12-16T08:50:00Z') / 1000)} WHERE page_id = ${cardF}`);
+    due = await svc.findDueReminders({ now: at('2026-12-16T08:51:00Z'), channel: 'desktop', userId });
+    check('a card time chosen after it passed does not send a second notice', claimedF && !cardIn(cardF)(due), show({ claimedF, due: due.map((d) => d.title) }));
+    await svc.deleteCardReminderFor(userId, cardF);
+
+    await svc.deleteCardReminderFor(userId, cardA);
+    due = await svc.findDueReminders({ now: at('2026-12-12T08:46:00Z'), channel: 'desktop', userId });
+    check('back to the calendar setting: the rule covers the card again', due.some((d) => d.pageId === cardA && d.source === 'column'), show(due.map((d) => d.title)));
+
+    await svc.deleteReminderRuleFor(userId, cal.databaseId, publish.id);
+    await svc.setCardReminder({ userId, databaseId: cal.databaseId, pageId: cardC, columnId: publish.id, offsetMinutes: 0, timezone: berlin });
+    due = await svc.findDueReminders({ now: at('2026-12-13T09:01:00Z'), channel: 'desktop', userId });
+    check('with no calendar rule, only the card with a reminder is due', cardIn(cardC)(due) && !cardIn(plain)(due), show(due.map((d) => d.title)));
+    check('…and the person still counts as having reminders', await svc.userHasReminderRules(userId));
+
+    // The outsider was removed from the workspace above but still owns a push subscription.
+    await svc.setCardReminder({ userId: outsiderId, databaseId: cal.databaseId, pageId: cardC, columnId: publish.id, offsetMinutes: 0, timezone: berlin });
+    due = await svc.findDueReminders({ now: at('2026-12-13T09:01:00Z'), channel: 'desktop', userId: outsiderId });
+    const cron = await svc.findDueReminders({ now: at('2026-12-13T09:01:00Z'), channel: 'push' });
+    check('a card reminder of someone no longer in the workspace never fires', due.length === 0 && !cron.some((d) => d.userId === outsiderId), show({ due: due.length, cron: cron.length }));
+    check('…nor is it listed for them', (await svc.listCardReminders(outsiderId)).length === 0);
+
     await svc.deleteReminderRule(userId, rule.id);
     check('a removed rule is gone', (await svc.listReminderRules(userId)).length === 1);
   } finally {
@@ -313,6 +422,7 @@ async function againstDatabase() {
 
 async function main() {
   clock();
+  cardColumn();
   words();
   webPush();
   await againstDatabase();

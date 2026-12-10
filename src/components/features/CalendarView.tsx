@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDateValue } from '@/lib/types/properties';
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, GripVertical, Trash2, Calendar as CalendarIcon, Plus, Copy, ArrowUpRight, Maximize2, Link2, Repeat, Unlink, MoreHorizontal } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, GripVertical, Trash2, Calendar as CalendarIcon, Plus, Copy, ArrowUpRight, Maximize2, Link2, Repeat, Unlink, MoreHorizontal, Bell, BellOff, BellRing } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -21,6 +21,8 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { useRecurrenceControls } from './recurrence/useRecurrenceControls';
 import RecurringBadge from './recurrence/RecurringBadge';
 import ReminderButton from './reminders/ReminderButton';
+import { CardReminderDialog, choiceOf, type CardReminderSetting } from './reminders/CardReminder';
+import { offsetLabel } from '@/lib/reminders/schedule';
 import { parseDateValue, type RecurrenceRule } from '@/lib/recurrence/rule';
 import { detachPageFromSeries, loadRecurrenceState } from '@/lib/actions/recurrence';
 
@@ -184,6 +186,7 @@ export default function CalendarView({
   const t = useTranslations('Database');
   const tPage = useTranslations('Page');
   const tRec = useTranslations('Recurrence');
+  const tRem = useTranslations('Reminders');
   const locale = useLocale();
   const router = useRouter();
   const [currentDate, setCurrentDate] = useState(() => new Date());
@@ -254,6 +257,23 @@ export default function CalendarView({
       { id: 'open', label: t('open'), icon: ArrowUpRight, onSelect: () => onCardClick(pageId) },
       { id: 'open-full', label: t('openInFullPage'), icon: Maximize2, onSelect: () => router.push(`/db/${database.id}/${pageId}`) },
       { id: 'copy-link', label: t('copyLink'), icon: Link2, onSelect: () => { navigator.clipboard?.writeText(`${window.location.origin}/db/${database.id}/${pageId}`); } },
+    ];
+    // The person's own reminder on this card — personal, so a Viewer has it too.
+    if (reminderColumnId) {
+      const choice = choiceOf(cardReminders[pageId]);
+      const cardColumnType = schema.find((c) => c.id === cardReminders[pageId]?.columnId)?.type ?? dateProperty?.type ?? 'date';
+      items.push({
+        id: 'reminder',
+        label: tRem('cardMenuItem'),
+        icon: choice === 'off' ? BellOff : choice === 'inherit' ? Bell : BellRing,
+        hint: typeof choice === 'number' ? offsetLabel(tRem, cardColumnType, choice) : choice === 'off' ? tRem('cardOffShort') : undefined,
+        onSelect: () => setReminderCardId(pageId),
+      });
+    }
+    // A Viewer keeps the ways to open the card (and its reminder) and nothing that changes it.
+    if (readOnly) return items;
+
+    items.push(
       { kind: 'separator' },
       {
         id: 'repeat',
@@ -264,7 +284,7 @@ export default function CalendarView({
         disabled: !parseDateValue(page?.properties?.[dateCol]),
         onSelect: () => recurrence.openRepeat(pageId),
       },
-    ];
+    );
 
     if (inSeries) {
       items.push({
@@ -280,8 +300,7 @@ export default function CalendarView({
       { id: 'delete', label: tPage('deletePage'), icon: Trash2, danger: true, onSelect: () => recurrence.requestDelete(pageId) },
     );
 
-    // A Viewer keeps the ways to open the card and nothing that changes it.
-    return readOnly ? items.slice(0, 3) : items;
+    return items;
   };
 
   const schema = database.schema as any[];
@@ -290,6 +309,10 @@ export default function CalendarView({
   // Loaded with the recurrence state below; undefined until then.
   const reminderColumnId = currentUserId && (dateProperty?.type === 'date' || dateProperty?.type === 'datetime') ? dateCol : undefined;
   const [reminderOffset, setReminderOffset] = useState<number | null | undefined>(undefined);
+  // The person's card reminders here, by row (also loaded with the recurrence state), and
+  // the card whose reminder dialog is open.
+  const [cardReminders, setCardReminders] = useState<Record<string, CardReminderSetting>>({});
+  const [reminderCardId, setReminderCardId] = useState<string | null>(null);
 
   const availableProps = schema.filter((c) => c.id !== 'title' && c.id !== dateCol);
   const propsToShow = cardProperties !== undefined && cardProperties.length > 0
@@ -390,10 +413,11 @@ export default function CalendarView({
     let cancelled = false;
 
     loadRecurrenceState(database.id, windowEnd, reminderColumnId)
-      .then(({ series, created, reminder }) => {
+      .then(({ series, created, reminder, cardReminders: cards }) => {
         if (cancelled) return;
         setSeriesRules(Object.fromEntries(series.map((s) => [s.id, s.rule])));
         if (reminder !== undefined) setReminderOffset(reminder ? reminder.offsetMinutes : null);
+        if (cards !== undefined) setCardReminders(cards);
         if (created > 0) onSeriesChanged?.();
       })
       // A failed top-up must not blank the calendar — the cards already on
@@ -986,6 +1010,30 @@ export default function CalendarView({
       {recurrence.node}
 
       {cardMenu.node}
+      {reminderCardId && reminderColumnId && (() => {
+        const page = getPage(reminderCardId);
+        const id = reminderCardId;
+        return (
+          <CardReminderDialog
+            databaseId={database.id}
+            pageId={id}
+            title={page?.properties?.title ?? page?.title ?? ''}
+            schema={schema}
+            state={{
+              card: cardReminders[id] ?? null,
+              rules: typeof reminderOffset === 'number' ? [{ columnId: reminderColumnId, offsetMinutes: reminderOffset }] : [],
+            }}
+            preferredColumnId={reminderColumnId}
+            onSaved={(card) => setCardReminders((prev) => {
+              const next = { ...prev };
+              if (card) next[id] = card;
+              else delete next[id];
+              return next;
+            })}
+            onClose={() => setReminderCardId(null)}
+          />
+        );
+      })()}
     </div>
   );
 }

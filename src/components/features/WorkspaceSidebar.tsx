@@ -16,7 +16,6 @@ import {
   Copy,
   Settings,
   ArrowLeft,
-  Bot,
   Globe,
   Eye,
   EyeOff,
@@ -43,8 +42,8 @@ import {
 } from '@/lib/actions/workspace';
 import { signOutOfThisDevice } from '@/lib/pwa/signOut';
 import type { ShellItemRow } from '@/lib/actions/workspace';
-import { SidebarSavings } from './AgentSavingsCard';
-import { AgentPresenceRows, AgentTouchMark, useServerNow, useWorkingWorkspaces } from './AgentPresence';
+import SidebarAgentsCard from './SidebarAgentsCard';
+import { AgentTouchMark, useServerNow, useWorkingWorkspaces } from './AgentPresence';
 import { EMPTY_PRESENCE, type AgentPresence, type PresenceTouch } from '@/lib/agentPresence';
 import OnboardingGuide from './onboarding/OnboardingGuide';
 import AgentDetectGuide from './agent-detect/AgentDetectGuide';
@@ -1745,51 +1744,18 @@ export default function WorkspaceSidebar({
         </div>
       )}
 
-      {/* The agents card: a small sheet on the desk holding what the agents saved (the
-          number that says what Remnus is for should not be a footnote) and the AI Agents
-          entry — the one account-level row kept outside the account menu, because it is
-          what the product is for. Everything on it opens the same modal with one hover
-          (Hakan, 2026-09-30). Since U4 the savings panel carries its own controls (shrink
-          to a row, hide), and a button cannot hold buttons, so the card is a frame of
-          three click targets: presence, savings and the AI Agents row — the last is the
-          card's one keyboard stop, the other two stay out of the tab order. Savings are
-          workspace-scoped in a project window (content data the lock allows); the AI
-          Agents row is account-level (tokens span every workspace) and not rendered there,
-          so the card is just the figure, not clickable. `empty:hidden` drops it when a
-          project window has nothing to show. */}
-      {/* Presence rides at the top of the same card (V2 R8.8): who is working, their
-          last call, who worked here lately. */}
-      {isProjectWindow ? (
-        <div className="shrink-0 mx-2 mb-1 rounded-surface bg-sheet/70 p-1 shadow-lift empty:hidden">
-          <AgentPresenceRows presence={presence} />
-          <SidebarSavings workspaceId={activeWorkspace.id} metrics={savingsMetrics} canHide={false} />
-        </div>
-      ) : (
-        <div className="group/agents shrink-0 mx-2 mb-1 rounded-surface bg-sheet/70 p-1 shadow-lift transition-colors hover:bg-sheet">
-          <button type="button" tabIndex={-1} onClick={openAgentsModal} className="block w-full cursor-pointer text-left empty:hidden">
-            <AgentPresenceRows presence={presence} hiddenWorkspaceIds={hiddenWorkspaceIds} />
-          </button>
-          <SidebarSavings metrics={savingsMetrics} onOpenDetail={openAgentsModal} />
-          <button
-            type="button"
-            onClick={openAgentsModal}
-            className="flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-control px-2 text-left text-sm text-fg-2 transition-colors group-hover/agents:text-fg"
-          >
-            <span className="relative shrink-0">
-              <Bot size={16} className="text-fg-3" />
-              {agentTokenCount === 0 && (
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-signal ring-2 ring-sheet" />
-              )}
-            </span>
-            <span className="truncate">{t('myAgents')}</span>
-            {agentTokenCount !== null && agentTokenCount > 0 ? (
-              <Badge variant="neutral" size="sm" className="ml-auto">{agentTokenCount}</Badge>
-            ) : agentTokenCount === 0 ? (
-              <Badge variant="solid" size="sm" className="ml-auto">{t('agentsConnectNudge')}</Badge>
-            ) : null}
-          </button>
-        </div>
-      )}
+      {/* The agents card (presence, savings, the AI Agents row); it folds to one row,
+          and the drawer's copy starts folded. See `SidebarAgentsCard`. */}
+      <SidebarAgentsCard
+        isProjectWindow={isProjectWindow}
+        inMobileDrawer={hideBrandHeader}
+        presence={presence}
+        hiddenWorkspaceIds={hiddenWorkspaceIds}
+        workspaceId={activeWorkspace.id}
+        savingsMetrics={savingsMetrics}
+        agentTokenCount={agentTokenCount}
+        onOpenAgents={openAgentsModal}
+      />
 
       {/* Everything else lives behind the account row: settings, plan, trash, app install,
           what's new, admin, sign-out. A project window renders only trash and what's new

@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Bell, X } from 'lucide-react';
+import { Bell, BellOff, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
 import { SettingsList, SettingsPage, SettingsRow, SettingsSection } from '@/components/ui/settings';
 import {
   getNotificationSettings,
+  removeMyCardReminder,
   removeMyPushSubscription,
   removeMyReminder,
   saveMyPushSubscription,
@@ -143,6 +144,14 @@ export default function NotificationsTab() {
     window.dispatchEvent(new Event(REMINDERS_CHANGED_EVENT));
   }
 
+  async function removeCard(id: string) {
+    setSettings((s) => (s ? { ...s, cards: s.cards.filter((c) => c.id !== id) } : s));
+    await removeMyCardReminder(id).catch(() => load());
+    window.dispatchEvent(new Event(REMINDERS_CHANGED_EVENT));
+  }
+
+  const hasAny = !!settings && (settings.rules.length > 0 || settings.cards.length > 0);
+
   const deviceOn = (device.kind === 'desktop' || device.kind === 'web') && device.on;
 
   let deviceNote: string | null = null;
@@ -192,8 +201,8 @@ export default function NotificationsTab() {
       </SettingsSection>
 
       <SettingsSection title={t('rulesTitle')} description={t('rulesHint')}>
-        {settings && settings.rules.length === 0 && <p className="text-ui text-fg-3">{t('rulesEmpty')}</p>}
-        {settings && settings.rules.length > 0 && (
+        {settings && !hasAny && <p className="text-ui text-fg-3">{t('rulesEmpty')}</p>}
+        {hasAny && (
           <SettingsList>
             {settings.rules.map((rule) => (
               <SettingsRow
@@ -207,6 +216,27 @@ export default function NotificationsTab() {
                 hint={`${t('ruleWhere', { workspace: rule.workspaceName, column: rule.columnName })}. ${offsetLabel(t, rule.columnType, rule.offsetMinutes)}.`}
               >
                 <Button size="sm" variant="ghost" onClick={() => removeRule(rule.id)}>
+                  <X />
+                  {t('remove')}
+                </Button>
+              </SettingsRow>
+            ))}
+            {settings.cards.map((card) => (
+              <SettingsRow
+                key={card.id}
+                label={
+                  <span className="flex min-w-0 items-center gap-2">
+                    {card.offsetMinutes === null
+                      ? <BellOff size={14} className="shrink-0 text-fg-3" aria-hidden />
+                      : <Bell size={14} className="shrink-0 text-fg-3" aria-hidden />}
+                    <span className="truncate">{card.pageTitle || t('untitled')}</span>
+                  </span>
+                }
+                hint={`${t('cardWhere', { database: card.databaseName, workspace: card.workspaceName, column: card.columnName })}. ${
+                  card.offsetMinutes === null ? t('cardOff') : offsetLabel(t, card.columnType, card.offsetMinutes)
+                }.`}
+              >
+                <Button size="sm" variant="ghost" onClick={() => removeCard(card.id)}>
                   <X />
                   {t('remove')}
                 </Button>

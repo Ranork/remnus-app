@@ -29,6 +29,32 @@ export function isAllowedOffset(columnType: string, offset: number): boolean {
   return offsetsFor(columnType).includes(offset);
 }
 
+/** Longest "before" any column type offers — bounds the card reminder scan. */
+export const MAX_OFFSET_MINUTES = Math.max(...DATETIME_OFFSETS, ...DATE_OFFSETS);
+
+type SchemaColumn = { id: string; type?: string };
+
+/**
+ * The date column a card reminder counts from: the one already on the person's card
+ * reminder, else the column their calendar reminder is on, else the calendar the card was
+ * opened from (`preferred`), else the database's first date/datetime column. Null when the
+ * database has no date column at all (no card reminder can be offered).
+ */
+export function pickReminderColumn(
+  schema: readonly SchemaColumn[],
+  opts: { cardColumnId?: string | null; ruleColumnIds?: readonly string[]; preferred?: string | null } = {},
+): SchemaColumn | null {
+  const dateCols = schema.filter((c) => c.type === 'date' || c.type === 'datetime');
+  const byId = (id?: string | null) => (id ? dateCols.find((c) => c.id === id) ?? null : null);
+  return (
+    byId(opts.cardColumnId)
+    ?? (opts.ruleColumnIds ?? []).map((id) => byId(id)).find((c) => c !== null)
+    ?? byId(opts.preferred)
+    ?? dateCols[0]
+    ?? null
+  );
+}
+
 export function isValidTimeZone(tz: unknown): tz is string {
   if (typeof tz !== 'string' || tz.length === 0 || tz.length > 64) return false;
   try {
