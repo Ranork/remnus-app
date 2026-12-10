@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import WorkspaceSidebar from './WorkspaceSidebar';
 import type { AgentPresence } from '@/lib/agentPresence';
 import type { ShellItemRow } from '@/lib/actions/workspace';
-import { logout } from '@/lib/actions/auth';
+import { signOutOfThisDevice } from '@/lib/pwa/signOut';
 import { createPage } from '@/lib/actions/page';
 import { setLocale } from '@/lib/actions/locale';
 import { X, Plus, Layers, LogOut, Shield, User, Settings, Bot, CreditCard, Trash2, Sparkles, Zap } from 'lucide-react';
@@ -342,7 +342,7 @@ export default function MobileNavWrapper({
               banner carries it under that name instead. */}
           {!isProjectWindow && (
             <button
-              onClick={() => logout()}
+              onClick={() => signOutOfThisDevice()}
               className="flex items-center gap-3 w-full px-4 py-3 rounded-control bg-raised shadow-[inset_0_0_0_1px_var(--color-line)] hover:bg-hover text-fg-2 hover:text-fg transition-colors text-sm font-medium"
             >
               <LogOut size={16} />

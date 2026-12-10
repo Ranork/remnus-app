@@ -117,7 +117,8 @@ export async function saveMyPushSubscription(input: SubscriptionInput): Promise<
 
   const userAgent = ((await headers()).get('user-agent') ?? '').slice(0, 300) || null;
   const locale = typeof input.locale === 'string' ? input.locale.slice(0, 10) : null;
-  await savePushSubscription({ userId: user.id, endpoint, p256dh: keys.p256dh.replace(/=+$/, ''), auth: keys.auth.replace(/=+$/, ''), locale, userAgent });
+  const saved = await savePushSubscription({ userId: user.id, endpoint, p256dh: keys.p256dh.replace(/=+$/, ''), auth: keys.auth.replace(/=+$/, ''), locale, userAgent });
+  if (!saved) return { ok: false };
   if (input.timezone && isValidTimeZone(input.timezone)) await updateReminderTimezone(user.id, input.timezone);
   return { ok: true };
 }

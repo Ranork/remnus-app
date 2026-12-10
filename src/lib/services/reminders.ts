@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, ne, or, sql } from 'drizzle-orm';
 import { createTranslator } from 'next-intl';
 import { db } from '@/db';
 import {
@@ -181,8 +181,13 @@ export async function listReminderRules(userId: string, onlyWorkspaceId?: string
 // ── Push subscriptions ────────────────────────────────────────────────────────
 
 /**
- * Stores a browser's subscription for the person. The endpoint belongs to the browser,
- * so if someone else signs in on it the subscription moves to them.
+ * Stores a browser's subscription for the person. Answers false when the endpoint is
+ * registered to someone else and the caller did not present that subscription's keys.
+ *
+ * The endpoint belongs to the browser, so when someone else signs in on it the row moves
+ * to them — but only on proof of possession: the same `p256dh` + `auth`, which only that
+ * browser's push manager hands out. Knowing an endpoint URL alone is not enough to take
+ * over (or silence) another person's subscription.
  */
 export async function savePushSubscription(input: {
   userId: string;
@@ -191,15 +196,21 @@ export async function savePushSubscription(input: {
   auth: string;
   locale: string | null;
   userAgent: string | null;
-}): Promise<void> {
+}): Promise<boolean> {
   const now = new Date();
-  await db
+  const rows = await db
     .insert(pushSubscriptions)
     .values({ id: crypto.randomUUID(), ...input, createdAt: now })
     .onConflictDoUpdate({
       target: pushSubscriptions.endpoint,
       set: { userId: input.userId, p256dh: input.p256dh, auth: input.auth, locale: input.locale, userAgent: input.userAgent },
-    });
+      setWhere: or(
+        eq(pushSubscriptions.userId, input.userId),
+        and(eq(pushSubscriptions.p256dh, input.p256dh), eq(pushSubscriptions.auth, input.auth)),
+      ),
+    })
+    .returning({ id: pushSubscriptions.id });
+  return rows.length > 0;
 }
 
 export async function deletePushSubscription(userId: string, endpoint: string): Promise<void> {

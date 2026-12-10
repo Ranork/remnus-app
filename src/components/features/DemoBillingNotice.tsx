@@ -3,7 +3,7 @@
 import { useTransition } from 'react';
 import { LogIn } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { logout } from '@/lib/actions/auth';
+import { signOutOfThisDevice } from '@/lib/pwa/signOut';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
@@ -28,7 +28,7 @@ export default function DemoBillingNotice({ onClose }: { onClose: () => void }) 
           <Button
             variant="primary"
             className="w-full"
-            onClick={() => startTransition(() => { void logout(); })}
+            onClick={() => startTransition(() => { void signOutOfThisDevice(); })}
             loading={pending}
           >
             <LogIn />

@@ -41,7 +41,7 @@ import {
   moveWorkspaceItemToWorkspace,
   reparentWorkspaceItem,
 } from '@/lib/actions/workspace';
-import { logout } from '@/lib/actions/auth';
+import { signOutOfThisDevice } from '@/lib/pwa/signOut';
 import type { ShellItemRow } from '@/lib/actions/workspace';
 import { SidebarSavings } from './AgentSavingsCard';
 import { AgentPresenceRows, AgentTouchMark, useServerNow, useWorkingWorkspaces } from './AgentPresence';
@@ -1814,7 +1814,7 @@ export default function WorkspaceSidebar({
           onOpenTrash={() => setTrashModalOpen(true)}
           onOpenWhatsNew={whatsNew.open}
           onInstall={pwa.open}
-          onSignOut={() => logout()}
+          onSignOut={() => signOutOfThisDevice()}
         />
       </div>
       {whatsNew.modal}

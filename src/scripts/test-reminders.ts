@@ -291,11 +291,16 @@ async function againstDatabase() {
     due = await svc.findDueReminders({ now: at('2026-12-10T14:16:00Z'), channel: 'desktop', userId }); // 15:30 in Berlin = 14:30Z
     check('a new device zone moves the reminder with the person', due.length === 1 && due[0].pageId === intro && due[0].timezone === 'Europe/Berlin', show(due.map((d) => [d.title, d.timezone])));
 
-    await svc.savePushSubscription({ userId, endpoint: 'https://fcm.googleapis.com/fcm/send/test-' + SUFFIX, p256dh: 'x', auth: 'y', locale: 'tr', userAgent: null });
-    await svc.savePushSubscription({ userId: outsiderId, endpoint: 'https://fcm.googleapis.com/fcm/send/test-' + SUFFIX, p256dh: 'x2', auth: 'y2', locale: 'en', userAgent: null });
-    check('a browser signed in by someone else moves its subscription to them',
-      !(await svc.hasPushSubscription(userId, 'https://fcm.googleapis.com/fcm/send/test-' + SUFFIX))
-      && (await svc.hasPushSubscription(outsiderId, 'https://fcm.googleapis.com/fcm/send/test-' + SUFFIX)));
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/test-' + SUFFIX;
+    const mine = await svc.savePushSubscription({ userId, endpoint, p256dh: 'keyA', auth: 'authA', locale: 'tr', userAgent: null });
+    const stolen = await svc.savePushSubscription({ userId: outsiderId, endpoint, p256dh: 'keyB', auth: 'authB', locale: 'en', userAgent: null });
+    check('knowing an endpoint is not enough to take someone else\'s subscription',
+      mine && !stolen && (await svc.hasPushSubscription(userId, endpoint)) && !(await svc.hasPushSubscription(outsiderId, endpoint)), show({ mine, stolen }));
+    const moved = await svc.savePushSubscription({ userId: outsiderId, endpoint, p256dh: 'keyA', auth: 'authA', locale: 'en', userAgent: null });
+    check('the same browser (same keys) signed in by someone else moves to them',
+      moved && !(await svc.hasPushSubscription(userId, endpoint)) && (await svc.hasPushSubscription(outsiderId, endpoint)));
+    const renewed = await svc.savePushSubscription({ userId: outsiderId, endpoint, p256dh: 'keyC', auth: 'authC', locale: 'en', userAgent: null });
+    check('its owner can renew the keys', renewed);
 
     await svc.deleteReminderRule(userId, rule.id);
     check('a removed rule is gone', (await svc.listReminderRules(userId)).length === 1);

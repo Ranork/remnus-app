@@ -100,3 +100,17 @@ export function deviceTimeZone(): string {
 
 /** Fired when a reminder rule changes, so the desktop poller re-checks at once. */
 export const REMINDERS_CHANGED_EVENT = 'remnus:reminders-changed';
+
+/**
+ * Before signing out: stop this browser receiving the person's reminders. Unsubscribing
+ * at the push service is what matters (nothing can reach the browser after it, and the
+ * server row then answers 410 and is dropped on the next send); the row is also deleted
+ * now while the session still exists. Never throws and never holds sign-out up for long.
+ */
+export async function dropPushBeforeSignOut(removeOnServer: (endpoint: string) => Promise<void>): Promise<void> {
+  const work = (async () => {
+    const endpoint = await disablePush();
+    if (endpoint) await removeOnServer(endpoint);
+  })().catch(() => {});
+  await Promise.race([work, new Promise((resolve) => setTimeout(resolve, 2500))]);
+}
