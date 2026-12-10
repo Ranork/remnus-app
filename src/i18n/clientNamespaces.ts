@@ -8,7 +8,7 @@
 
 export const CLIENT_NAMESPACES = {
   root: ['Billing', 'Consent', 'Errors', 'LanguageSwitcher', 'ProspectInvites', 'UI'],
-  app: ['Comments', 'Dashboard', 'Database', 'DemoFeedback', 'Download', 'Editor', 'Graph', 'IconPicker', 'Landing.bridgePricing*', 'Layout', 'MobileNav', 'Onboarding', 'Page', 'Recurrence', 'Sharing', 'Templates', 'Updater', 'UserSettings', 'WhatsNew', 'Workspace', 'WorkspaceSettings'],
+  app: ['Comments', 'Dashboard', 'Database', 'DemoFeedback', 'Download', 'Editor', 'Graph', 'IconPicker', 'Landing.bridgePricing*', 'Layout', 'MobileNav', 'Onboarding', 'Page', 'Recurrence', 'Reminders', 'Sharing', 'Templates', 'Updater', 'UserSettings', 'WhatsNew', 'Workspace', 'WorkspaceSettings'],
   admin: ['Admin', 'Mailing'],
   'client-login': ['Auth'],
   contact: ['Contact'],
@@ -19,7 +19,7 @@ export const CLIENT_NAMESPACES = {
   login: ['Auth'],
   oauth: ['OAuthAuthorize'],
   'quick-add': ['QuickAdd'],
-  share: ['Database', 'Editor', 'Graph', 'IconPicker', 'Landing.bridgePricing*', 'Landing.nav*', 'Page', 'Sharing', 'Templates', 'Updater', 'UserSettings', 'Workspace', 'WorkspaceSettings'],
+  share: ['Database', 'Editor', 'Graph', 'IconPicker', 'Landing.bridgePricing*', 'Landing.nav*', 'Page', 'Reminders', 'Sharing', 'Templates', 'Updater', 'UserSettings', 'Workspace', 'WorkspaceSettings'],
 } as const;
 
 export type ClientScope = Exclude<keyof typeof CLIENT_NAMESPACES, 'root'>;

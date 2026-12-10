@@ -21,7 +21,8 @@ export default authMiddleware(function proxy(req: NextRequest) {
 export const config = {
   matcher: [
     // The web manifests (*.webmanifest routes, and manifest.json rewritten to one) +
-    // sw.js/workbox-* (next-pwa service worker) must bypass the middleware entirely —
+    // sw.js/workbox-* (next-pwa service worker) and remnus-sw.js (the reminder push worker,
+    // public/remnus-sw.js) must bypass the middleware entirely —
     // the browser fetches them cookie-less, so the auth check would bounce them to
     // /login and break PWA install/offline, and the intl middleware would rewrite the
     // manifest routes under /<locale>/ and 404. Same
@@ -31,6 +32,6 @@ export const config = {
     // the intl middleware would rewrite it to /<locale>/wiki/… and 404.
     // Vendored widget files are public static assets and must bypass
     // locale/auth rewrites so the script and license files resolve directly.
-    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|llms.txt|wiki(?:/[^?#]+)?\\.md$|manifest.json|[^/?#]+\\.webmanifest$|sw.js|workbox-.*|vendor/accessibility-preference-widget/.*|logo.*|.*\\.(?:png|ico|svg|jpg|jpeg|webp|woff2?)).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|llms.txt|wiki(?:/[^?#]+)?\\.md$|manifest.json|[^/?#]+\\.webmanifest$|sw.js|remnus-sw\\.js$|workbox-.*|vendor/accessibility-preference-widget/.*|logo.*|.*\\.(?:png|ico|svg|jpg|jpeg|webp|woff2?)).*)',
   ],
 };

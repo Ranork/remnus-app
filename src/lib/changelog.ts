@@ -45,6 +45,31 @@ const FIRST_VISIT_WINDOW_DAYS = 7;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-10-calendar-reminders',
+    date: '2026-12-10',
+    category: 'new',
+    title: {
+      en: 'Reminders for your calendars',
+      tr: 'Takvimlerin için hatırlatmalar',
+      de: 'Erinnerungen für deine Kalender',
+      es: 'Recordatorios para tus calendarios',
+      fr: 'Des rappels pour vos calendriers',
+      hi: 'आपके कैलेंडर के लिए रिमाइंडर',
+      ru: 'Напоминания для ваших календарей',
+      zh: '日历提醒',
+    },
+    summary: {
+      en: 'Tap the bell above any calendar to be reminded of every card before it starts, as a notification on your phone, in your browser or from the desktop app.',
+      tr: 'Herhangi bir takvimin üstündeki zile dokun; her kart başlamadan önce telefonunda, tarayıcında ya da masaüstü uygulamasında bildirim olarak hatırlatılsın.',
+      de: 'Tippe auf die Glocke über einem Kalender, und du wirst an jede Karte vor ihrem Beginn erinnert, als Benachrichtigung auf dem Handy, im Browser oder in der Desktop-App.',
+      es: 'Toca la campana sobre cualquier calendario y te recordaremos cada tarjeta antes de que empiece, con una notificación en el móvil, en el navegador o en la app de escritorio.',
+      fr: 'Touchez la cloche au-dessus d\'un calendrier pour être prévenu de chaque carte avant son début, par une notification sur votre téléphone, dans votre navigateur ou dans l\'application de bureau.',
+      hi: 'किसी भी कैलेंडर के ऊपर घंटी पर टैप करें, और हर कार्ड शुरू होने से पहले आपको फ़ोन, ब्राउज़र या डेस्कटॉप ऐप में सूचना के रूप में उसकी याद दिलाई जाएगी।',
+      ru: 'Нажмите на колокольчик над любым календарём, и Remnus напомнит о каждой карточке до её начала уведомлением на телефоне, в браузере или в приложении для компьютера.',
+      zh: '点按任意日历上方的铃铛，每张卡片开始前都会以通知形式在手机、浏览器或桌面应用中提醒你。',
+    },
+  },
+  {
     id: '2026-12-02-quick-add-and-share',
     date: '2026-12-02',
     category: 'new',

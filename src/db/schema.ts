@@ -829,3 +829,56 @@ export const accountDeletionTokens = sqliteTable('account_deletion_tokens', {
 }, (table) => [
   index('account_deletion_tokens_user_id_idx').on(table.userId),
 ]);
+
+// ── Reminders (migration 0057) ────────────────────────────────────────────────
+// A person's own "remind me" on a calendar: every row of `databaseId` whose
+// `columnId` date falls due gets a notification `offsetMinutes` before it. Per user,
+// not part of the database schema — teammates on the same calendar each choose for
+// themselves, and a viewer can be reminded too. Date-only values count as 09:00 in
+// `timezone` (the device's zone when the rule was last saved; values carry no zone
+// of their own). See AGENTS.md → **Reminders and notifications**.
+export const reminderRules = sqliteTable('reminder_rules', {
+  id:            text('id').primaryKey(),
+  userId:        text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  databaseId:    text('database_id').notNull().references(() => databases.id, { onDelete: 'cascade' }),
+  columnId:      text('column_id').notNull(),
+  offsetMinutes: integer('offset_minutes').notNull().default(0),
+  timezone:      text('timezone').notNull().default('UTC'),
+  createdAt:     integer('created_at', { mode: 'timestamp' }).notNull(),
+  updatedAt:     integer('updated_at', { mode: 'timestamp' }).notNull(),
+}, (table) => [
+  uniqueIndex('reminder_rules_user_column_unique').on(table.userId, table.databaseId, table.columnId),
+  index('reminder_rules_database_id_idx').on(table.databaseId),
+]);
+
+// One browser/PWA push subscription (Web Push, VAPID). `endpoint` is the push
+// service URL the browser handed out; `p256dh`/`auth` encrypt the payload for it.
+// `locale` is the device's language, so the server words the notification in it.
+export const pushSubscriptions = sqliteTable('push_subscriptions', {
+  id:        text('id').primaryKey(),
+  userId:    text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  endpoint:  text('endpoint').notNull(),
+  p256dh:    text('p256dh').notNull(),
+  auth:      text('auth').notNull(),
+  locale:    text('locale'),
+  userAgent: text('user_agent'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  lastSuccessAt: integer('last_success_at', { mode: 'timestamp' }),
+}, (table) => [
+  uniqueIndex('push_subscriptions_endpoint_unique').on(table.endpoint),
+  index('push_subscriptions_user_id_idx').on(table.userId),
+]);
+
+// What has been sent, so a reminder goes out once per channel ('push' | 'desktop')
+// even though the cron and the desktop poll look at overlapping windows. `fire_at`
+// is part of the key: moving a card to a new time earns it a new reminder.
+export const reminderDeliveries = sqliteTable('reminder_deliveries', {
+  ruleId:      text('rule_id').notNull().references(() => reminderRules.id, { onDelete: 'cascade' }),
+  pageId:      text('page_id').notNull(),
+  fireAt:      integer('fire_at').notNull(),
+  channel:     text('channel').notNull(),
+  deliveredAt: integer('delivered_at', { mode: 'timestamp' }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.ruleId, table.pageId, table.fireAt, table.channel] }),
+  index('reminder_deliveries_delivered_at_idx').on(table.deliveredAt),
+]);

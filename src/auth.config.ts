@@ -50,6 +50,8 @@ export const authConfig: NextAuthConfig = {
         // /quick-add.webmanifest, and /manifest.json rewritten to the first.
         path === '/manifest.json' || /^\/[^/]+\.webmanifest$/.test(path) ||
         path === '/sw.js' || path.startsWith('/workbox-') ||
+        // The reminder push worker (public/remnus-sw.js) — registered and updated cookie-less.
+        path === '/remnus-sw.js' ||
         // llms.txt — fetched cookie-less by AI crawlers/agents (rewritten to /api/llms).
         path === '/llms.txt' ||
         // Raw wiki markdown (/wiki/<slug>.md, /wiki.md) — agents fetch it cookie-less

@@ -2,13 +2,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { User, Download, HardDrive, Crown, SlidersHorizontal, Camera, Loader2, Monitor, AlertTriangle, Mail } from 'lucide-react';
+import { User, Download, HardDrive, Crown, SlidersHorizontal, Camera, Loader2, Monitor, AlertTriangle, Mail, Bell } from 'lucide-react';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import AvatarCropModal from './AvatarCropModal';
 import FlagIcon from './FlagIcon';
 import ImportTab from './workspace-settings/ImportTab';
 import DesktopTab from './workspace-settings/DesktopTab';
+import NotificationsTab from './workspace-settings/NotificationsTab';
 import { getCurrentUserStorageBytes } from '@/lib/actions/workspace';
 import { updateMyProfile } from '@/lib/actions/auth';
 import { requestAccountDeletion } from '@/lib/actions/account';
@@ -124,7 +125,7 @@ interface UserSettingsModalProps {
   onClose: () => void;
 }
 
-type Tab = 'account' | 'preferences' | 'desktop' | 'import';
+type Tab = 'account' | 'preferences' | 'notifications' | 'desktop' | 'import';
 
 // ── Editable profile (avatar + display name) ────────────────────────────────────
 
@@ -393,6 +394,7 @@ function DeleteAccountSection({ email }: { email?: string | null }) {
 export default function UserSettingsModal({ currentUser, onClose }: UserSettingsModalProps) {
   const t = useTranslations('UserSettings');
   const tBilling = useTranslations('Billing');
+  const tReminders = useTranslations('Reminders');
   const router = useRouter();
   const currentLocale = useLocale();
 
@@ -465,6 +467,7 @@ export default function UserSettingsModal({ currentUser, onClose }: UserSettings
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     { id: 'account', label: t('tabAccount'), icon: <User /> },
     { id: 'preferences', label: t('tabPreferences'), icon: <SlidersHorizontal /> },
+    { id: 'notifications', label: tReminders('tab'), icon: <Bell /> },
     ...(isTauri ? [{ id: 'desktop' as Tab, label: t('tabDesktop'), icon: <Monitor /> }] : []),
     { id: 'import', label: t('tabImport'), icon: <Download /> },
   ];
@@ -590,6 +593,10 @@ export default function UserSettingsModal({ currentUser, onClose }: UserSettings
                   </SettingsList>
                 </SettingsSection>
               </SettingsPage>
+            </TabsPanel>
+
+            <TabsPanel value="notifications" className="animate-tab-fade">
+              {activeTab === 'notifications' && <NotificationsTab />}
             </TabsPanel>
 
             {isTauri && (

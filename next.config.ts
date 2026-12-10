@@ -77,6 +77,10 @@ const intlConfig = withNextIntl(nextConfig);
 const prodConfig = process.env.NODE_ENV === 'production'
   ? withPWAInit({
       dest: 'public',
+      // Never let next-pwa register its own worker: the "/" scope belongs to the reminder
+      // push worker (public/remnus-sw.js, registered by src/lib/pwa/push.ts), and a second
+      // registration at the same scope would replace it and drop every push.
+      register: false,
       cacheOnFrontEndNav: true,
       reloadOnOnline: true,
       workboxOptions: { disableDevLogs: true },

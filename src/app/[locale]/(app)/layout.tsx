@@ -19,6 +19,7 @@ import { CHANGELOG_SEEN_COOKIE, countUnseenEntries } from '@/lib/changelog';
 import BillingSuccessModal from '@/components/features/BillingSuccessModal';
 import UpdateBanner from '@/components/features/UpdateBanner';
 import DownloadToast from '@/components/features/DownloadToast';
+import DesktopReminders from '@/components/features/reminders/DesktopReminders';
 import { Toaster } from '@/components/ui/toast';
 import DemoFeedbackPrompt from '@/components/features/DemoFeedbackPrompt';
 import PwaInstallNudge from '@/components/features/PwaInstallNudge';
@@ -142,6 +143,7 @@ export default async function AppGroupLayout({
       <BillingSuccessModal />
       <UpdateBanner />
       <DownloadToast />
+      {!isProjectWindow && <DesktopReminders />}
       <Toaster />
       <QueryProvider>
         <WorkspaceRoleProvider

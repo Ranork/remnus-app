@@ -20,6 +20,7 @@ import { updatePageIcon, updatePageCardCollapsed, updatePagesCardCollapsed } fro
 import { ConfirmDialog } from './ConfirmDialog';
 import { useRecurrenceControls } from './recurrence/useRecurrenceControls';
 import RecurringBadge from './recurrence/RecurringBadge';
+import ReminderButton from './reminders/ReminderButton';
 import { parseDateValue, type RecurrenceRule } from '@/lib/recurrence/rule';
 import { detachPageFromSeries, loadRecurrenceState } from '@/lib/actions/recurrence';
 
@@ -285,6 +286,10 @@ export default function CalendarView({
 
   const schema = database.schema as any[];
   const dateProperty = schema.find((c) => c.id === dateCol);
+  // The person's own reminder on this calendar's date column (the bell in the header).
+  // Loaded with the recurrence state below; undefined until then.
+  const reminderColumnId = currentUserId && (dateProperty?.type === 'date' || dateProperty?.type === 'datetime') ? dateCol : undefined;
+  const [reminderOffset, setReminderOffset] = useState<number | null | undefined>(undefined);
 
   const availableProps = schema.filter((c) => c.id !== 'title' && c.id !== dateCol);
   const propsToShow = cardProperties !== undefined && cardProperties.length > 0
@@ -384,10 +389,11 @@ export default function CalendarView({
     if (!database?.id || !windowEnd) return;
     let cancelled = false;
 
-    loadRecurrenceState(database.id, windowEnd)
-      .then(({ series, created }) => {
+    loadRecurrenceState(database.id, windowEnd, reminderColumnId)
+      .then(({ series, created, reminder }) => {
         if (cancelled) return;
         setSeriesRules(Object.fromEntries(series.map((s) => [s.id, s.rule])));
+        if (reminder !== undefined) setReminderOffset(reminder ? reminder.offsetMinutes : null);
         if (created > 0) onSeriesChanged?.();
       })
       // A failed top-up must not blank the calendar — the cards already on
@@ -395,7 +401,7 @@ export default function CalendarView({
       .catch(() => {});
 
     return () => { cancelled = true; };
-  }, [database?.id, windowEnd, onSeriesChanged]);
+  }, [database?.id, windowEnd, onSeriesChanged, reminderColumnId]);
 
 
   // Vertical scroll container (the weekday header's sticky anchor) + a ref
@@ -603,12 +609,23 @@ export default function CalendarView({
 
         {/* Which date property the calendar follows — desktop only; on mobile it
             collides with the nav row and is secondary info (set in Layout settings). */}
-        {dateProperty && (
-          <span className="hidden lg:inline-flex items-center gap-1.5 text-xs text-fg-3">
-            <CalendarIcon size={12} aria-hidden />
-            {t('calendarByProperty', { name: dateProperty.name })}
-          </span>
-        )}
+        <div className="flex items-center gap-3">
+          {dateProperty && (
+            <span className="hidden lg:inline-flex items-center gap-1.5 text-xs text-fg-3">
+              <CalendarIcon size={12} aria-hidden />
+              {t('calendarByProperty', { name: dateProperty.name })}
+            </span>
+          )}
+          {reminderColumnId && dateProperty && (
+            <ReminderButton
+              databaseId={database.id}
+              databaseName={database.name ?? ''}
+              column={{ id: dateProperty.id, type: dateProperty.type }}
+              offset={reminderOffset}
+              onChange={setReminderOffset}
+            />
+          )}
+        </div>
       </div>
 
       {/* Scrollable calendar body — on phones a 7-col month grid squeezes each

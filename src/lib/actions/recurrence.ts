@@ -27,6 +27,7 @@ import {
 } from '@/lib/services/recurrence';
 import { normalizeRule, type RecurrenceRule } from '@/lib/recurrence/rule';
 import { roleAllows, roleRefusal, type WorkspaceNeed } from '@/lib/auth/workspaceRole';
+import { getReminderRule } from '@/lib/services/reminders';
 
 // Session-aware wrappers over `services/recurrence.ts`. Everything here goes
 // through `assertDatabaseAccess` and finishes with the same realtime publish +
@@ -142,16 +143,23 @@ export interface SeriesSummary {
 export async function loadRecurrenceState(
   databaseId: string,
   windowEnd?: string,
-): Promise<{ series: SeriesSummary[]; created: number }> {
-  await assertDatabaseAccess(databaseId);
+  /** The calendar's date column: also answers the caller's own reminder on it, so the
+   *  calendar's bell knows its state without a second action on mount (V2 R9). */
+  reminderColumnId?: string,
+): Promise<{ series: SeriesSummary[]; created: number; reminder?: { offsetMinutes: number } | null }> {
+  const { userId } = await assertDatabaseAccess(databaseId);
 
   const { created } = await topUpDatabaseSeries(databaseId, horizonFor(windowEnd));
-  const series = await getSeriesForDatabase(databaseId);
+  const [series, reminder] = await Promise.all([
+    getSeriesForDatabase(databaseId),
+    reminderColumnId ? getReminderRule(userId, databaseId, reminderColumnId) : Promise.resolve(undefined),
+  ]);
 
   if (created > 0) finish(databaseId);
 
   return {
     created,
+    ...(reminder !== undefined ? { reminder: reminder ? { offsetMinutes: reminder.offsetMinutes } : null } : {}),
     series: series.map((s) => ({
       id: s.id,
       dateColId: s.dateColId,
