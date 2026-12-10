@@ -45,6 +45,31 @@ const FIRST_VISIT_WINDOW_DAYS = 7;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-10-desktop-taskbar-icon',
+    date: '2026-12-10',
+    category: 'fixed',
+    title: {
+      en: 'The Remnus icon on the Windows taskbar',
+      tr: 'Windows görev çubuğunda Remnus simgesi',
+      de: 'Das Remnus-Symbol in der Windows-Taskleiste',
+      es: 'El icono de Remnus en la barra de tareas de Windows',
+      fr: 'L’icône Remnus dans la barre des tâches Windows',
+      hi: 'Windows टास्कबार पर Remnus आइकन',
+      ru: 'Значок Remnus на панели задач Windows',
+      zh: 'Windows 任务栏上的 Remnus 图标',
+    },
+    summary: {
+      en: 'The Windows desktop app now shows the Remnus icon on the taskbar and in Alt+Tab instead of a blank page.',
+      tr: 'Windows masaüstü uygulaması artık görev çubuğunda ve Alt+Tab’de boş sayfa yerine Remnus simgesini gösteriyor.',
+      de: 'Die Windows-Desktop-App zeigt in der Taskleiste und bei Alt+Tab jetzt das Remnus-Symbol statt einer leeren Seite.',
+      es: 'La app de escritorio para Windows ahora muestra el icono de Remnus en la barra de tareas y en Alt+Tab en lugar de una página en blanco.',
+      fr: 'L’application de bureau Windows affiche désormais l’icône Remnus dans la barre des tâches et dans Alt+Tab au lieu d’une page vide.',
+      hi: 'Windows डेस्कटॉप ऐप अब टास्कबार और Alt+Tab में खाली पेज की जगह Remnus आइकन दिखाता है।',
+      ru: 'Настольное приложение для Windows теперь показывает значок Remnus на панели задач и в Alt+Tab вместо пустой страницы.',
+      zh: 'Windows 桌面应用现在会在任务栏和 Alt+Tab 中显示 Remnus 图标，而不是空白页面。',
+    },
+  },
+  {
     id: '2026-12-10-fold-agents-card',
     date: '2026-12-10',
     category: 'improved',

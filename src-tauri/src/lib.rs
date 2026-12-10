@@ -102,6 +102,54 @@ fn reset_download_dir(app: tauri::AppHandle, state: State<DownloadConfig>) {
 /// Most WebView downloads now go straight to the system browser (see the
 /// `on_download` handler), so this only runs for blob:/data: downloads that were
 /// saved in-app.
+/// Gives the main window its large (taskbar / Alt+Tab) icon on Windows.
+///
+/// The window is built with only the small icon set (`WM_GETICON(ICON_BIG)` returned 0 on
+/// v0.1.21), so the taskbar showed a blank page instead of the Remnus mark. The large icon
+/// is loaded from the exe's own icon resource — tauri-build embeds the bundle icon as
+/// group id 32512 (checked on the installed v0.1.21 exe) — at the system's large-icon size.
+/// Raw Win32 FFI keeps this free of a new dependency; a failure just leaves the old look.
+#[cfg(target_os = "windows")]
+fn apply_taskbar_icon(window: &tauri::WebviewWindow) {
+    use std::ffi::c_void;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn LoadImageW(hinst: *mut c_void, name: *const u16, kind: u32, cx: i32, cy: i32, flags: u32) -> *mut c_void;
+        fn SendMessageW(hwnd: *mut c_void, msg: u32, wparam: usize, lparam: isize) -> isize;
+        fn GetSystemMetrics(index: i32) -> i32;
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetModuleHandleW(name: *const u16) -> *mut c_void;
+    }
+
+    const WM_SETICON: u32 = 0x0080;
+    const ICON_BIG: usize = 1;
+    const IMAGE_ICON: u32 = 1;
+    const LR_SHARED: u32 = 0x0000_8000;
+    const SM_CXICON: i32 = 11;
+    const SM_CYICON: i32 = 12;
+    const APP_ICON_ID: usize = 32512; // MAKEINTRESOURCEW(32512)
+
+    let Ok(hwnd) = window.hwnd() else { return };
+    let hwnd = hwnd.0 as *mut c_void;
+    unsafe {
+        let module = GetModuleHandleW(std::ptr::null());
+        let icon = LoadImageW(
+            module,
+            APP_ICON_ID as *const u16,
+            IMAGE_ICON,
+            GetSystemMetrics(SM_CXICON),
+            GetSystemMetrics(SM_CYICON),
+            LR_SHARED,
+        );
+        if !icon.is_null() {
+            SendMessageW(hwnd, WM_SETICON, ICON_BIG, icon as isize);
+        }
+    }
+}
+
 #[tauri::command]
 // `app` is only used by the non-Windows reveal path.
 #[cfg_attr(windows, allow(unused_variables))]
@@ -384,6 +432,9 @@ pub fn run() {
                 }
             })
             .build()?;
+
+            #[cfg(target_os = "windows")]
+            apply_taskbar_icon(&window);
 
             // Hide to tray on window close instead of quitting.
             let win = window.clone();
