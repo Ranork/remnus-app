@@ -7,7 +7,8 @@ import { useTranslations } from 'next-intl';
 import { createPage, getPage, deletePage, duplicatePage, reorderPages, updatePageProperties } from '@/lib/actions/page';
 import { updateDatabaseViews } from '@/lib/actions/database';
 import { updateWorkspaceItemIcon, updateWorkspaceItemTitle } from '@/lib/actions/workspace';
-import { Plus, Settings, X, Maximize2, ArrowLeftRight, MoreHorizontal, Trash2, Copy, ChevronLeft, RefreshCw, ClipboardList, FileCode2, Globe, History, Loader2, ListChecks } from 'lucide-react';
+import { Plus, Settings, X, Maximize2, ArrowLeftRight, MoreHorizontal, Trash2, Copy, ChevronLeft, RefreshCw, ClipboardList, FileCode2, Globe, History, Loader2, ListChecks, Bell } from 'lucide-react';
+import { CardReminderDialog } from './reminders/CardReminder';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { useBackClosesLayer } from '@/lib/hooks/useBackClosesLayer';
@@ -335,6 +336,8 @@ export default function DatabaseView({
   const [markdownDraft, setMarkdownDraft] = useState<string | null>(null);
   const [showSharePeek, setShowSharePeek] = useState(false);
   const [showHistoryPeek, setShowHistoryPeek] = useState(false);
+  // The row whose reminder dialog is open (by id, so another row's peek never opens it).
+  const [reminderPeekFor, setReminderPeekFor] = useState<string | null>(null);
   const peekEditorRef = useRef<PageEditorHandle>(null);
   // The row's floating panel group (U4) renders into this slot, which sits outside the
   // peek's box on its edge: right of a centre peek when the view has room there (else
@@ -1194,6 +1197,11 @@ export default function DatabaseView({
       if (newId) setPeekPageId(newId);
     },
     onDelete: () => recurrence.requestDelete(peekPageId!),
+    // The viewer's own reminder on this card (a viewer can be reminded too): needs the
+    // page's reminder state (rides getPage) and a date column to count from.
+    onReminder: peekPage?.reminders && schema.some((c) => c.type === 'date' || c.type === 'datetime')
+      ? () => setReminderPeekFor(peekPage.id)
+      : undefined,
   };
 
   return (
@@ -1722,6 +1730,17 @@ export default function DatabaseView({
           onClose={() => setShowSharePeek(false)}
         />
       )}
+      {reminderPeekFor && peekPage?.id === reminderPeekFor && peekPage.reminders && (
+        <CardReminderDialog
+          databaseId={database.id}
+          pageId={peekPage.id}
+          title={peekPage.properties?.title || ''}
+          schema={schema}
+          state={peekPage.reminders}
+          onSaved={(card) => setPeekPage((prev: any) => (prev?.id === reminderPeekFor ? { ...prev, reminders: { ...prev.reminders, card } } : prev))}
+          onClose={() => setReminderPeekFor(null)}
+        />
+      )}
       {showHistoryPeek && peekPageId && (
         <PageHistoryModal
           workspaceId={database.workspaceId}
@@ -1759,6 +1778,7 @@ function PeekHeader({
   onHistory,
   onDuplicate,
   onDelete,
+  onReminder,
   canEdit,
 }: {
   title: string | null;
@@ -1771,8 +1791,11 @@ function PeekHeader({
   onHistory: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  /** The person's own reminder on this card; left out without a date column. */
+  onReminder?: () => void;
 }) {
   const t = useTranslations('Database');
+  const tReminders = useTranslations('Reminders');
   const tPage = useTranslations('Page');
   const tSharing = useTranslations('Sharing');
   const tUi = useTranslations('UI');
@@ -1795,7 +1818,7 @@ function PeekHeader({
           <Maximize2 />
           <span className="hidden sm:inline">{t('openInFullPage')}</span>
         </Button>
-        {canEdit && <DropdownMenu>
+        {(canEdit || onReminder) && <DropdownMenu>
           <DropdownMenuTrigger
             className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'pointer-coarse:size-11')}
             aria-label={tPage('pageOptions')}
@@ -1804,6 +1827,14 @@ function PeekHeader({
             <MoreHorizontal />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {onReminder && (
+              <DropdownMenuItem onClick={onReminder}>
+                <Bell />
+                {tReminders('cardMenuItem')}
+              </DropdownMenuItem>
+            )}
+            {onReminder && canEdit && <DropdownMenuSeparator />}
+            {canEdit && <>
             <DropdownMenuItem onClick={onMarkdown}>
               <FileCode2 />
               {tPage('markdown.button')}
@@ -1825,6 +1856,7 @@ function PeekHeader({
               <Trash2 />
               {tPage('deletePage')}
             </DropdownMenuItem>
+            </>}
           </DropdownMenuContent>
         </DropdownMenu>}
       </div>

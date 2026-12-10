@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { ArrowLeftRight, Check, Copy, FileCode2, Globe, History, MoreHorizontal, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Bell, Check, Copy, FileCode2, Globe, History, MoreHorizontal, Trash2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,6 +29,7 @@ export default function PageActionsMenu({
   onHistory,
   onDuplicate,
   onDelete,
+  onReminder,
 }: {
   widthMode: PageWidthMode;
   onWidthChange: (mode: PageWidthMode) => void;
@@ -38,10 +39,13 @@ export default function PageActionsMenu({
   onHistory?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => void;
+  /** The person's own reminder on this card (database rows with a date column; viewers too). */
+  onReminder?: () => void;
 }) {
   const t = useTranslations('Page');
   const tWs = useTranslations('Workspace');
   const tSharing = useTranslations('Sharing');
+  const tReminders = useTranslations('Reminders');
   const widthLabels: Record<PageWidthMode, string> = { narrow: t('narrow'), wide: t('wide'), full: t('full') };
 
   return (
@@ -68,7 +72,14 @@ export default function PageActionsMenu({
             </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>
-        {(onShare || onMarkdown || onHistory) && <DropdownMenuSeparator className="hidden lg:block" />}
+        {(onShare || onMarkdown || onHistory || onReminder) && <DropdownMenuSeparator className="hidden lg:block" />}
+
+        {onReminder && (
+          <DropdownMenuItem onClick={onReminder}>
+            <Bell />
+            {tReminders('cardMenuItem')}
+          </DropdownMenuItem>
+        )}
 
         {onShare && (
           <DropdownMenuItem onClick={onShare}>

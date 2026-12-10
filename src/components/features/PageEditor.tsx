@@ -13,7 +13,7 @@ import PageIcon from './PageIcon';
 import PageProvenanceLine from './PageProvenance';
 import SaveStatus, { type SaveState } from './SaveStatus';
 import PageActionsMenu from './PageActionsMenu';
-import { CardReminderButton } from './reminders/CardReminder';
+import { CardReminderButton, CardReminderDialog } from './reminders/CardReminder';
 import { ConfirmDialog } from './ConfirmDialog';
 import { IconPicker, PageHistoryModal, PageMarkdownDialog, ShareModal } from './lazyDialogs';
 import PageFloat, { CommentsJumpLink, type PageFloatPanel } from './PageFloat';
@@ -147,6 +147,7 @@ const PageEditor = forwardRef<PageEditorHandle, PageEditorProps>(function PageEd
   const [showShareModal, setShowShareModal] = useState(false);
   const [markdownDraft, setMarkdownDraft] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [showReminder, setShowReminder] = useState(false);
 
   type WidthMode = 'narrow' | 'wide' | 'full';
   const [widthMode, setWidthMode] = useState<WidthMode>('full');
@@ -392,6 +393,9 @@ const PageEditor = forwardRef<PageEditorHandle, PageEditorProps>(function PageEd
                 if (newId) router.push(`/db/${database.id}/${newId}`);
               } : undefined}
               onDelete={canEdit ? () => setShowDeleteConfirm(true) : undefined}
+              onReminder={initialPage.reminders && (database.schema ?? []).some((c: { type?: string }) => c.type === 'date' || c.type === 'datetime')
+                ? () => setShowReminder(true)
+                : undefined}
             />
           </div>
         </div>
@@ -674,6 +678,17 @@ const PageEditor = forwardRef<PageEditorHandle, PageEditorProps>(function PageEd
           initialMarkdown={markdownDraft}
           onApply={(md) => editorRef.current?.replaceContent(md)}
           onClose={() => setMarkdownDraft(null)}
+        />
+      )}
+      {showReminder && initialPage.reminders && (
+        <CardReminderDialog
+          databaseId={database.id}
+          pageId={initialPage.id}
+          title={pageTitle}
+          schema={database.schema ?? []}
+          state={initialPage.reminders}
+          onSaved={(card) => patchPageCache({ reminders: { ...initialPage.reminders, card } })}
+          onClose={() => setShowReminder(false)}
         />
       )}
       {showHistory && (
