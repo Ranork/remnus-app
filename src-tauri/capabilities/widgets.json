@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "widgets",
+  "description": "Desktop widgets and start-with-Windows: only the app's own pages may create, change or remove widget windows or switch autostart (the default capability also covers any https page a window may show)",
+  "windows": ["main", "widget-*"],
+  "remote": {
+    "urls": ["https://www.remnus.com/*", "https://remnus.com/*", "http://localhost:3000/*"]
+  },
+  "permissions": ["allow-widgets"]
+}
