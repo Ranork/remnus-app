@@ -23,6 +23,9 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-deep-link = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-dialog = "2"
+# Desktop widgets: start with the OS session (tray only) so the widgets come back after a reboot.
+# Held at 2.5.x: 2.6+ needs tauri ^2.12, which would pull a whole tauri/wry/tao upgrade.
+tauri-plugin-autostart = "~2.5.1"
 tokio = { version = "1", features = ["time"] }
 serde = { version = "1", features = ["derive"] }
 # `preserve_order`: agent_connect.rs upserts one key into a user's real editor

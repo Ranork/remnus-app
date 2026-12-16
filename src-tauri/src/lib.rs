@@ -1,11 +1,12 @@
 mod agent_connect;
+mod widgets;
 
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{
-    menu::{Menu, MenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, TrayIconBuilder, TrayIconEvent},
     webview::DownloadEvent,
     Emitter, Listener, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
@@ -17,6 +18,14 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 
 use agent_connect::{detect_installed_agents, install_remnus_skill, run_claude_connect, write_agent_config};
+
+/// Arguments of every webview. WebView2 creates all webviews of one profile with the same
+/// options, so the main window and each widget must pass exactly these.
+pub(crate) const WEBVIEW_BROWSER_ARGS: &str =
+    "--disable-spell-checking --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+
+/// Passed by the OS session start (autostart): stay in the tray, open only the widgets.
+const AUTOSTART_ARG: &str = "--autostart";
 
 /// Holds the user-chosen download directory (None ⇒ the platform default
 /// Downloads folder). Persisted to a small text file in the app config dir so
@@ -279,7 +288,7 @@ fn handle_open_link<R: tauri::Runtime>(app: &tauri::AppHandle<R>, url: &url::Url
 
     focus_main_window(app);
     if send_now {
-        let _ = app.emit(OPEN_EVENT, serde_json::json!({ "workspaceId": id }));
+        let _ = app.emit_to("main", OPEN_EVENT, serde_json::json!({ "workspaceId": id }));
     }
 }
 
@@ -344,8 +353,13 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![AUTOSTART_ARG]),
+        ))
         .manage(DownloadConfig::default())
         .manage(DesktopOpen::default())
+        .manage(widgets::WidgetStore::default())
         .setup(|app| {
             // Restore the persisted custom download directory (if any) into state.
             if let Some(cfg) = download_config_path(app.handle()) {
@@ -358,6 +372,10 @@ pub fn run() {
                     }
                 }
             }
+
+            widgets::load(app.handle());
+            // Started with the OS session: the app waits in the tray, only the widgets show.
+            let started_by_autostart = std::env::args().any(|a| a == AUTOSTART_ARG);
 
             #[cfg(debug_assertions)]
             let url = "http://localhost:3000/tauri-app";
@@ -373,6 +391,7 @@ pub fn run() {
             .inner_size(1280.0, 800.0)
             .min_inner_size(900.0, 600.0)
             .center()
+            .visible(!started_by_autostart)
             .decorations(false)
             .shadow(true)
             // Disable Tauri's OS-level drag-and-drop interception so the WebView
@@ -380,7 +399,7 @@ pub fn run() {
             // calendar card dragging and the Notion-import file drop silently fail
             // in the desktop app (they work in the browser).
             .disable_drag_drop_handler()
-            .additional_browser_args("--disable-spell-checking --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection")
+            .additional_browser_args(WEBVIEW_BROWSER_ARGS)
             // Downloads triggered from the WebView are handed to the system
             // browser, which has a real download UI (progress, history, "show in
             // folder") instead of the in-app toast whose "show in folder" cannot
@@ -418,7 +437,8 @@ pub fn run() {
                             .as_ref()
                             .and_then(|p| p.file_name())
                             .map(|f| f.to_string_lossy().to_string());
-                        let _ = webview.app_handle().emit(
+                        let _ = webview.app_handle().emit_to(
+                            "main",
                             "download-finished",
                             serde_json::json!({
                                 "success": success,
@@ -464,7 +484,7 @@ pub fn run() {
                     s.pending.take()
                 };
                 if let Some(id) = pending {
-                    let _ = ready_handle.emit(OPEN_EVENT, serde_json::json!({ "workspaceId": id }));
+                    let _ = ready_handle.emit_to("main", OPEN_EVENT, serde_json::json!({ "workspaceId": id }));
                 }
             });
 
@@ -490,7 +510,8 @@ pub fn run() {
                         if let Ok(Some(update)) = updater.check().await {
                             let version = update.version.clone();
                             let body = update.body.clone().unwrap_or_default();
-                            let _ = update_handle.emit(
+                            let _ = update_handle.emit_to(
+                                "main",
                                 "update-available",
                                 serde_json::json!({ "version": version, "body": body }),
                             );
@@ -499,9 +520,16 @@ pub fn run() {
                 });
             }
 
+            // The widgets saved last time come back where they were.
+            widgets::open_all(app.handle());
+            widgets::watch(app.handle());
+
             let quit = MenuItem::with_id(app, "quit", "Quit Remnus", true, None::<&str>)?;
             let show = MenuItem::with_id(app, "show", "Show Window", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &quit])?;
+            let new_widget = MenuItem::with_id(app, "new_widget", "New Widget", true, None::<&str>)?;
+            let show_widgets = MenuItem::with_id(app, "show_widgets", "Show Widgets", true, None::<&str>)?;
+            let separator = PredefinedMenuItem::separator(app)?;
+            let menu = Menu::with_items(app, &[&show, &new_widget, &show_widgets, &separator, &quit])?;
 
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
@@ -510,6 +538,10 @@ pub fn run() {
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "quit" => app.exit(0),
                     "show" => focus_main_window(app),
+                    "new_widget" => {
+                        let _ = widgets::create(app, String::new(), String::new());
+                    }
+                    "show_widgets" => widgets::open_all(app),
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
@@ -534,7 +566,16 @@ pub fn run() {
             detect_installed_agents,
             write_agent_config,
             run_claude_connect,
-            install_remnus_skill
+            install_remnus_skill,
+            widgets::widget_list,
+            widgets::widget_get,
+            widgets::widget_create,
+            widgets::widget_update,
+            widgets::widget_remove,
+            widgets::widget_show,
+            widgets::widget_open_in_main,
+            widgets::autostart_get,
+            widgets::autostart_set
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application")

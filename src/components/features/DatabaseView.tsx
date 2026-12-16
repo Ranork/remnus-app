@@ -35,6 +35,8 @@ import SaveStatus, { type SaveState } from './SaveStatus';
 import PageIcon from './PageIcon';
 import { MembersProvider, type WorkspaceMember } from './MembersContext';
 import { useTabNav } from '@/components/providers/TabsContext';
+import { useInWidget, useOpenAppPage } from '@/lib/desktop/widgetHost';
+import { usePinToDesktop } from './widget/usePinToDesktop';
 import {
   type CardAppearance,
   type DatabaseView,
@@ -265,6 +267,10 @@ export default function DatabaseView({
   const liveDatabase = useMemo(() => ({ ...database, schema }), [database, schema]);
   const router = useRouter();
   const tabNav = useTabNav();
+  // Inside a desktop widget: the chosen view only, no header, full pages open in the main window.
+  const inWidget = useInWidget();
+  const openAppPage = useOpenAppPage();
+  const pinToDesktop = usePinToDesktop();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
   // Picking rows/cards in a table or board to delete or move several at once.
@@ -616,7 +622,7 @@ export default function DatabaseView({
     if (pendingPageIds.has(pageId)) return;
     const openBehavior = config.openBehavior ?? 'center';
     if (openBehavior === 'full') {
-      router.push(`/db/${database.id}/${pageId}`);
+      openAppPage(`/db/${database.id}/${pageId}`);
     } else {
       setPeekPageId(pageId);
     }
@@ -1185,6 +1191,12 @@ export default function DatabaseView({
     onOpenFull: () => {
       // The full page takes the preview's history entry, so back returns to the board.
       const href = `/db/${database.id}/${peekPageId}`;
+      if (inWidget) {
+        // The widget keeps its view; the row opens in the main window.
+        openAppPage(href);
+        peekLayer.requestClose();
+        return;
+      }
       if (peekLayer.releaseForNavigation()) router.replace(href);
       else router.push(href);
       setPeekPageId(null);
@@ -1207,7 +1219,9 @@ export default function DatabaseView({
   return (
     <MembersProvider members={members}>
     <div className="relative flex-1 flex flex-col overflow-hidden min-w-0 h-full" onPointerOver={preloadPageEditor}>
-      <div className={`flex-1 flex flex-col w-full min-w-0 max-w-full overflow-hidden pt-6 sm:pt-8 ${widthMode === 'full' ? 'px-4 sm:px-8 lg:px-16' : 'px-4 sm:px-8'} ${widthMode === 'full' ? '' : widthMode === 'wide' ? 'max-w-screen-2xl mx-auto' : 'max-w-6xl mx-auto'}`}>
+      <div className={inWidget ? 'flex-1 flex flex-col w-full min-w-0 max-w-full overflow-hidden px-2 pt-1' : `flex-1 flex flex-col w-full min-w-0 max-w-full overflow-hidden pt-6 sm:pt-8 ${widthMode === 'full' ? 'px-4 sm:px-8 lg:px-16' : 'px-4 sm:px-8'} ${widthMode === 'full' ? '' : widthMode === 'wide' ? 'max-w-screen-2xl mx-auto' : 'max-w-6xl mx-auto'}`}>
+      {/* A widget shows the one view it was given: no title, no views bar, no toolbar. */}
+      {!inWidget && (<>
       {/* Back button for nested databases */}
       {database.parentId && (
         <div className="mb-4 shrink-0">
@@ -1285,6 +1299,7 @@ export default function DatabaseView({
           onDuplicate={handleDuplicateView}
           onReorder={handleReorderViews}
           onUpdateIcon={handleUpdateViewIcon}
+          onPinToDesktop={pinToDesktop ? (viewId) => pinToDesktop({ kind: 'db', id: database.id, viewId }, dbName || database.name) : undefined}
           readOnly={!canEdit}
         />
 
@@ -1362,6 +1377,9 @@ export default function DatabaseView({
           </Button>}
         </div>
       </div>
+      </>)}
+
+      {inWidget && <SaveStatus state={saveState} className="pointer-events-none absolute bottom-2 right-3 z-10" />}
 
       {selectionActive && (
         <RowSelectionBar
@@ -1384,7 +1402,7 @@ export default function DatabaseView({
       )}
 
       {/* Content + Sidebar Area */}
-      <div className="flex-1 flex gap-4 relative pt-4 pb-8 min-w-0 overflow-hidden">
+      <div className={cn('flex-1 flex gap-4 relative min-w-0 overflow-hidden', inWidget ? 'pt-1 pb-2' : 'pt-4 pb-8')}>
         <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden h-full pr-1">
           {isTableView && tableConfig ? (
             isGroupedTableView ? (

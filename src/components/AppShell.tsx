@@ -4,6 +4,7 @@ import { useSyncExternalStore, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import TauriTitlebar from './features/TauriTitlebar';
 import DesktopOpenListener from './features/DesktopOpenListener';
+import WidgetEscapeGuard from './features/widget/WidgetEscapeGuard';
 import TabHost from './providers/TabHost';
 import ZoomProvider from './providers/ZoomProvider';
 import { TabsProvider } from './providers/TabsContext';
@@ -112,6 +113,7 @@ export default function AppShell({
       <TabsProvider items={items} enabled={isTauri}>
         {/* Always rendered (a no-op outside the desktop shell), so the tree never changes shape. */}
         <DesktopOpenListener items={items} />
+        <WidgetEscapeGuard />
         {/*
           `relative` is required so the absolute aside is positioned within this
           container. The aside never participates in flex layout (always absolute),

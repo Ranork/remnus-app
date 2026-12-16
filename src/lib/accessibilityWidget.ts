@@ -15,8 +15,10 @@
  *    while the app shell is on screen — so a route added to `(app)` later and missed
  *    here still does not show it (at worst a flash before hydration).
  *
- * Keep the list in step with the top-level folders of `src/app/[locale]/(app)/`.
+ * Keep the list in step with the top-level folders of `src/app/[locale]/(app)/` — plus
+ * `/widget` (the desktop app's widget windows, outside `(app)` but just as much app; its
+ * layout mounts `AccessibilityWidgetOff` too).
  */
-export const APP_ROUTE_PREFIXES = ['/app', '/admin', '/dashboard', '/db', '/graph', '/page', '/w'] as const;
+export const APP_ROUTE_PREFIXES = ['/app', '/admin', '/dashboard', '/db', '/graph', '/page', '/w', '/widget'] as const;
 
 export const WIDGET_EXCLUDE_PATHS = APP_ROUTE_PREFIXES.flatMap((prefix) => [prefix, `${prefix}?*`]).join(',');

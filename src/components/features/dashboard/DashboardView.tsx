@@ -59,10 +59,13 @@ export default async function DashboardView({
   item,
   resolved,
   members,
+  widget = false,
 }: {
   item: DashboardItem;
   resolved: ResolvedDashboard;
   members: WorkspaceMember[];
+  /** In a desktop widget: the blocks only — no header, block menus or footer. */
+  widget?: boolean;
 }) {
   const t = await getTranslations('Dashboard');
   const blocks = resolved.blocks;
@@ -70,9 +73,11 @@ export default async function DashboardView({
   // dashboard's own title steps down to a small label, so the page has one title (V2 R8).
   const hasProjectHead = blocks.some((b) => b.kind === 'project');
 
+  const Frame = widget ? WidgetPad : DashboardWidthFrame;
+
   return (
-    <DashboardWidthFrame itemId={item.id}>
-      <DashboardHeader
+    <Frame itemId={item.id}>
+      {!widget && <DashboardHeader
         itemId={item.id}
         workspaceId={item.workspaceId}
         initialTitle={item.title}
@@ -81,7 +86,7 @@ export default async function DashboardView({
         blockCount={blocks.length}
         isHome={item.isHome}
         compact={hasProjectHead}
-      />
+      />}
 
       {resolved.fatal && (
         <div className="mb-5 flex items-start gap-2 border-b border-line pb-4 text-ui text-fg-2">
@@ -101,7 +106,7 @@ export default async function DashboardView({
             const span = entry.kind === 'invalid' ? SPAN_CLASS.half : SPAN_CLASS[blockWidth(entry.block)];
             const id = entry.kind === 'invalid' ? entry.id : entry.block.id;
             const title = blockTitle(entry);
-            const actions = id && (
+            const actions = !widget && id && (
               <DashboardBlockActions
                 itemId={item.id}
                 workspaceId={item.workspaceId}
@@ -149,14 +154,19 @@ export default async function DashboardView({
         </div>
       )}
 
-      {(blocks.length > 0 || resolved.fatal) && (
+      {!widget && (blocks.length > 0 || resolved.fatal) && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line pt-4">
           <p className="text-xs leading-relaxed text-fg-4">{t('agentEditedNote')}</p>
           <DashboardAddBlock itemId={item.id} workspaceId={item.workspaceId} />
         </div>
       )}
-    </DashboardWidthFrame>
+    </Frame>
   );
+}
+
+/** A widget's frame already sets its width: only padding here. */
+function WidgetPad({ children }: { itemId: string; children: React.ReactNode }) {
+  return <div className="px-3 py-3">{children}</div>;
 }
 
 async function BlockBody({ entry, members, workspaceId }: { entry: ResolvedBlock; members: WorkspaceMember[]; workspaceId: string }) {

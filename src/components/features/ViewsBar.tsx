@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { LayoutList, KanbanSquare, Calendar as CalendarIcon, Plus, ChevronDown, Pencil, Trash2, Copy, Check } from 'lucide-react';
+import { LayoutList, KanbanSquare, Calendar as CalendarIcon, Plus, ChevronDown, Pencil, Trash2, Copy, Check, MonitorUp } from 'lucide-react';
 import type { DatabaseView } from '@/lib/types/views';
 import { useTranslations } from 'next-intl';
 import { buttonVariants } from '@/components/ui/button';
@@ -29,6 +29,8 @@ interface ViewsBarProps {
   onUpdateIcon?: (id: string, icon: string | null, color: string | null) => void;
   /** A Viewer switches between the views but does not add, rename, re-icon, reorder or delete them. */
   readOnly?: boolean;
+  /** Desktop app only: put this view on the desktop as a widget (offered to Viewers too). */
+  onPinToDesktop?: (id: string) => void;
 }
 
 const VIEW_TYPES = [
@@ -60,9 +62,13 @@ export default function ViewsBar({
   onReorder,
   onUpdateIcon,
   readOnly = false,
+  onPinToDesktop,
 }: ViewsBarProps) {
   const t = useTranslations('Database');
   const tWs = useTranslations('Workspace');
+  const tWidgets = useTranslations('Widgets'); // i18n-client: Widgets.add*
+  // The active tab's menu: editing for an editor, "add to desktop" for anyone in the desktop app.
+  const hasMenu = !readOnly || !!onPinToDesktop;
   // The active tab's menu has no Trigger of its own (the tab is one) — it opens from
   // the tab's click, anchored to it.
   const [menuView, setMenuView] = useState<{ id: string; anchor: HTMLElement } | null>(null);
@@ -212,12 +218,12 @@ export default function ViewsBar({
                 value={view.id}
                 ref={(el: HTMLButtonElement | null) => { viewRefs.current[view.id] = el; }}
                 onClick={(e) => {
-                  if (!isActive || isRenaming || readOnly) return;
+                  if (!isActive || isRenaming || !hasMenu) return;
                   const last = lastMenuCloseRef.current;
                   if (last && last.id === view.id && Date.now() - last.at < 400) return;
                   setMenuView({ id: view.id, anchor: e.currentTarget });
                 }}
-                aria-haspopup={isActive && !readOnly ? 'menu' : undefined}
+                aria-haspopup={isActive && hasMenu ? 'menu' : undefined}
                 className={cn('h-10', isRenaming && 'invisible')}
               >
                 <span
@@ -298,7 +304,16 @@ export default function ViewsBar({
           return false;
         }}
       >
-        {menuTarget && (
+        {menuTarget && onPinToDesktop && (
+          <>
+            <DropdownMenuItem onClick={() => onPinToDesktop(menuTarget.id)}>
+              <MonitorUp />
+              {tWidgets('addToDesktop')}
+            </DropdownMenuItem>
+            {!readOnly && <DropdownMenuSeparator />}
+          </>
+        )}
+        {menuTarget && !readOnly && (
           <>
             <DropdownMenuItem onClick={() => startRename(menuTarget)}>
               <Pencil />

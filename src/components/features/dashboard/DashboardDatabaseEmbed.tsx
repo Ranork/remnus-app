@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { useOpenAppPage } from '@/lib/desktop/widgetHost';
 import { useTranslations } from 'next-intl';
 import TableLayout from '@/components/features/TableLayout';
 import KanbanBoard from '@/components/features/KanbanBoard';
@@ -75,7 +76,9 @@ export default function DashboardDatabaseEmbed({
   const [sorts, setSorts] = useState<ViewSort[]>(config.sorts ?? []);
   const [groupOrder, setGroupOrder] = useState<string[]>(config.groupOrder ?? []);
 
-  const openRow = (pageId: string) => router.push(`/db/${database.id}/${pageId}`);
+  // router.push, or — inside a desktop widget — the main window.
+  const openAppPage = useOpenAppPage();
+  const openRow = (pageId: string) => openAppPage(`/db/${database.id}/${pageId}`);
 
   const patchProperties = (pageId: string, properties: Record<string, unknown>) => {
     setLocalRows((prev) =>

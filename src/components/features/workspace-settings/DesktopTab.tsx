@@ -9,6 +9,7 @@ import {
   applyDesktopZoom, getSavedZoom, round1,
   ZOOM_MIN, ZOOM_MAX, ZOOM_STEP, ZOOM_DEFAULT,
 } from '@/lib/desktop/zoom';
+import DesktopWidgetsSection from '../widget/DesktopWidgetsSection';
 
 /**
  * Desktop-only settings (Tauri): WebView zoom + download folder. Rendered as a
@@ -126,6 +127,8 @@ export default function DesktopTab() {
           className="w-full cursor-pointer accent-signal"
         />
       </SettingsSection>
+
+      <DesktopWidgetsSection />
 
       <SettingsSection title={t('downloadFolder')}>
         <p

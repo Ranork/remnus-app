@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
-import { useRouter } from 'next/navigation';
+import { useInWidget, useOpenAppPage } from '@/lib/desktop/widgetHost';
 import { formatDateValue } from '@/lib/types/properties';
 import { ChevronLeft, ChevronRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, GripVertical, Trash2, Calendar as CalendarIcon, Plus, Copy, ArrowUpRight, Maximize2, Link2, Repeat, Unlink, MoreHorizontal, Bell, BellOff, BellRing } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -188,7 +188,11 @@ export default function CalendarView({
   const tRec = useTranslations('Recurrence');
   const tRem = useTranslations('Reminders');
   const locale = useLocale();
-  const router = useRouter();
+  // router.push, or — inside a desktop widget — the main window.
+  const openAppPage = useOpenAppPage();
+  // A desktop widget always gets the month grid, filled to the window's height, with
+  // title-only cards: it is read at a glance, and its width says nothing about a phone.
+  const compact = useInWidget();
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const [activeIconPickerPageId, setActiveIconPickerPageId] = useState<string | null>(null);
   // Anchor for the open icon picker — set from the button's click handler (an
@@ -255,7 +259,7 @@ export default function CalendarView({
 
     const items: MenuItem[] = [
       { id: 'open', label: t('open'), icon: ArrowUpRight, onSelect: () => onCardClick(pageId) },
-      { id: 'open-full', label: t('openInFullPage'), icon: Maximize2, onSelect: () => router.push(`/db/${database.id}/${pageId}`) },
+      { id: 'open-full', label: t('openInFullPage'), icon: Maximize2, onSelect: () => openAppPage(`/db/${database.id}/${pageId}`) },
       { id: 'copy-link', label: t('copyLink'), icon: Link2, onSelect: () => { navigator.clipboard?.writeText(`${window.location.origin}/db/${database.id}/${pageId}`); } },
     ];
     // The person's own reminder on this card — personal, so a Viewer has it too.
@@ -389,6 +393,7 @@ export default function CalendarView({
   }, [currentDate, viewMode, firstDayOfWeek]);
 
   const isPhone = useSyncExternalStore(subscribePhone, getPhoneSnapshot, getPhoneServerSnapshot);
+  const showAgenda = isPhone && !compact;
   // The agenda's days: the whole month (the grid shows a rolling six weeks), or the week.
   const agendaDates = useMemo(
     () => (viewMode === 'month' ? getMonthAgendaDates(currentDate) : days.map((d) => d.date)),
@@ -403,7 +408,7 @@ export default function CalendarView({
   // parent only re-fetches when rows were actually created.
   // On a phone the month's last day can fall after the grid's window (the agenda lists the
   // whole month), so the later of the two ends the top-up.
-  const lastShown = [days[days.length - 1]?.date, isPhone ? agendaDates[agendaDates.length - 1] : undefined]
+  const lastShown = [days[days.length - 1]?.date, showAgenda ? agendaDates[agendaDates.length - 1] : undefined]
     .filter((d): d is Date => !!d)
     .reduce<Date | null>((latest, d) => (!latest || d > latest ? d : latest), null);
   const windowEnd = lastShown ? formatYYYYMMDD(lastShown) : null;
@@ -542,7 +547,7 @@ export default function CalendarView({
 
   const todayStr = formatYYYYMMDD(new Date());
 
-  const agendaDays: AgendaDay[] = isPhone
+  const agendaDays: AgendaDay[] = showAgenda
     ? agendaDates.map((date) => ({ date, dayStr: formatYYYYMMDD(date), pages: getPagesForDay(date) }))
     : [];
   // A card in the phone's agenda: the board's card look with room for the whole title and
@@ -634,13 +639,13 @@ export default function CalendarView({
         {/* Which date property the calendar follows — desktop only; on mobile it
             collides with the nav row and is secondary info (set in Layout settings). */}
         <div className="flex items-center gap-3">
-          {dateProperty && (
+          {dateProperty && !compact && (
             <span className="hidden lg:inline-flex items-center gap-1.5 text-xs text-fg-3">
               <CalendarIcon size={12} aria-hidden />
               {t('calendarByProperty', { name: dateProperty.name })}
             </span>
           )}
-          {reminderColumnId && dateProperty && (
+          {reminderColumnId && dateProperty && !compact && (
             <ReminderButton
               databaseId={database.id}
               databaseName={database.name ?? ''}
@@ -657,7 +662,7 @@ export default function CalendarView({
           weekday row + grid scroll horizontally together; desktop is unchanged.
           This wrapper is also the vertical scroll container so the weekday row
           can stay sticky to its top while the grid scrolls under it. */}
-      {isPhone ? (
+      {showAgenda ? (
         <CalendarAgenda
           days={agendaDays}
           todayStr={todayStr}
@@ -669,7 +674,7 @@ export default function CalendarView({
         />
       ) : (
       <div ref={scrollContainerRef} className="flex-1 min-h-0 overflow-auto">
-      <div className="min-w-170 lg:min-w-0">
+      <div className={compact ? 'flex min-h-full flex-col' : 'min-w-170 lg:min-w-0'}>
       {/* Weekdays names row — sticky so it never scrolls out of view */}
       <div className="grid grid-cols-7 bg-sheet shrink-0 select-none sticky top-0 z-20">
         {weekdays.map(({ dow, label, isWeekend }) => (
@@ -683,15 +688,19 @@ export default function CalendarView({
       </div>
 
       {/* Grid Container */}
-      <div>
+      <div className={compact ? 'flex flex-1 flex-col' : undefined}>
         <div
-          className="grid grid-cols-7 border-l border-t border-line h-auto"
+          className={`grid grid-cols-7 border-l border-t border-line ${compact ? 'flex-1' : 'h-auto'}`}
           style={{
             // `auto` (not `1fr`) so each week row grows to fit its busiest day
             // independently — a week packed with cards expands without dragging
             // every other row to the same height. The min (~2 default cards tall)
-            // keeps sparse weeks from collapsing too short.
-            gridTemplateRows: viewMode === 'month' ? 'repeat(6, minmax(11rem, auto))' : 'minmax(22rem, auto)'
+            // keeps sparse weeks from collapsing too short. A widget shares out
+            // its height instead (`1fr` = at least the row's cards, then an equal
+            // share), so the whole month fits the window.
+            gridTemplateRows: compact
+              ? (viewMode === 'month' ? 'repeat(6, 1fr)' : '1fr')
+              : viewMode === 'month' ? 'repeat(6, minmax(11rem, auto))' : 'minmax(22rem, auto)'
           }}
         >
           {days.map(({ date, isCurrentMonth }, idx) => {
@@ -732,7 +741,7 @@ export default function CalendarView({
                   }
                   resetDragState();
                 }}
-                className={`relative border-r border-b border-line p-1 lg:p-1.5 min-h-24 flex flex-col transition-colors overflow-visible group/day ${
+                className={`relative border-r border-b border-line flex flex-col transition-colors overflow-visible group/day ${compact ? 'min-w-0 p-1' : 'p-1 lg:p-1.5 min-h-24'} ${
                   isDragOver
                     ? 'bg-hover/50'
                     : isToday
@@ -784,7 +793,7 @@ export default function CalendarView({
                     )}
                     {/* No hover on a touch screen: there the actions are always shown. */}
                     <div className="absolute inset-y-0 right-0 flex items-center gap-0.5 opacity-0 transition-opacity group-hover/day:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-                      {dayPages.length > 0 && !readOnly && (
+                      {dayPages.length > 0 && !readOnly && !compact && (
                         <button
                           type="button"
                           onClick={() => handleToggleDayCollapsed(dayPages, !allDayCardsCollapsed)}
@@ -811,7 +820,7 @@ export default function CalendarView({
                 </div>
 
                 {/* Cards Container inside day */}
-                <div className="flex-1 flex flex-col gap-1.5 min-h-10">
+                <div className={`flex-1 flex flex-col ${compact ? 'gap-1' : 'gap-1.5 min-h-10'}`}>
                   {dayPages.map((page) => {
                     const markValue = markColumn ? page.properties[markColumn.id] : undefined;
                     return (
@@ -868,7 +877,7 @@ export default function CalendarView({
                           DnD which doesn't fire on touch; the invisible grip also
                           stole taps meant to open the card on mobile). */}
                       <div
-                        className={`${readOnly ? 'hidden' : 'hidden lg:flex'} absolute right-1 top-1 z-10 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100`}
+                        className={`${readOnly || compact ? 'hidden' : 'hidden lg:flex'} absolute right-1 top-1 z-10 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100`}
                         onClick={(e) => e.stopPropagation()}
                       >
                         {/* Collapse/expand — hides the property list, keeping just the title */}
@@ -905,17 +914,17 @@ export default function CalendarView({
                         </button>
                       </div>
 
-                      <div className={`flex min-w-0 flex-1 flex-col px-1.5 py-1 lg:px-2 lg:py-1.5 ${markColumn && markAsAccent && hasAccentValue(markValue) ? ACCENT_ROOM[cardAppearance!.accentSide] : ''}`}>
+                      <div className={`flex min-w-0 flex-1 flex-col ${compact ? 'px-1.5 py-0.5' : 'px-1.5 py-1 lg:px-2 lg:py-1.5'} ${markColumn && markAsAccent && hasAccentValue(markValue) ? ACCENT_ROOM[cardAppearance!.accentSide] : ''}`}>
                       {/* Page Title. lg:pr-12 (room for the collapse/grip buttons,
                           `hidden lg:flex` themselves) only reserved on hover —
                           those buttons are `opacity-0` until then, so holding the
                           space permanently truncated titles that had the room to
                           show more. */}
-                      <h4 className={`flex items-center gap-1.5 pr-1 text-2xs font-medium leading-snug text-fg transition-[padding-right] duration-200 ease-out lg:text-ui lg:group-hover:pr-12 ${propertyTextClamp === 'truncate' ? 'overflow-hidden' : 'wrap-break-word whitespace-normal overflow-visible'}`}>
+                      <h4 className={`flex items-center gap-1.5 pr-1 font-medium leading-snug text-fg ${compact ? 'text-xs overflow-hidden' : `text-2xs transition-[padding-right] duration-200 ease-out lg:text-ui lg:group-hover:pr-12 ${propertyTextClamp === 'truncate' ? 'overflow-hidden' : 'wrap-break-word whitespace-normal overflow-visible'}`}`}>
                         {markColumn && !markAsAccent && <MarkDot column={markColumn} value={markValue} />}
                         {/* Room is short in a day cell: only a chosen icon is shown,
                             not the generic page glyph every untouched row has. */}
-                        {(page.icon || defaultPageIcon) && (
+                        {(page.icon || defaultPageIcon) && !compact && (
                         <div className="relative shrink-0 select-none hidden lg:block">
                           <button
                             type="button"
@@ -950,7 +959,7 @@ export default function CalendarView({
                           )}
                         </div>
                         )}
-                        <span className={propertyTextClamp === 'truncate' ? 'truncate min-w-0' : ''}>{page.properties['title'] || tPage('untitled')}</span>
+                        <span className={compact || propertyTextClamp === 'truncate' ? 'truncate min-w-0' : ''}>{page.properties['title'] || tPage('untitled')}</span>
                         <RecurringBadge
                           seriesId={page.seriesId}
                           detached={page.seriesDetached}
@@ -962,7 +971,7 @@ export default function CalendarView({
                         agentName={page.agentName ?? null}
                         tokenName={page.agentTokenName ?? null}
                         editedAt={page.agentEditedAt ?? null}
-                        className="absolute bottom-1 right-1 z-10 hidden lg:inline-flex"
+                        className={`absolute bottom-1 right-1 z-10 hidden ${compact ? '' : 'lg:inline-flex'}`}
                       />
 
                       {/* Card properties — hidden on mobile for a compact,
@@ -975,7 +984,7 @@ export default function CalendarView({
                           block's natural height (same technique as
                           PendingGiftToast's hover-expand panel) — plain
                           `hidden`/`flex` has no in-between state to animate. */}
-                      <div className="hidden lg:block shrink-0">
+                      <div className={`hidden shrink-0 ${compact ? '' : 'lg:block'}`}>
                       <div className={`grid transition-[grid-template-rows] duration-200 ease-out ${page.cardCollapsed ? 'grid-rows-[0fr] group-hover:grid-rows-[1fr]' : 'grid-rows-[1fr]'}`}>
                       <div className="overflow-hidden">
                       <div className="flex flex-col gap-1 pt-1.5 select-none">

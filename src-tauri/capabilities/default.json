@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Default capabilities for Remnus desktop app",
-  "windows": ["main"],
+  "windows": ["main", "widget-*"],
   "remote": {
     "urls": ["https://*", "http://localhost:3000/*"]
   },
@@ -24,6 +24,7 @@
     "allow-reveal-download",
     "allow-download-dir",
     "allow-quit-app",
-    "allow-agent-connect"
+    "allow-agent-connect",
+    "allow-widgets"
   ]
 }

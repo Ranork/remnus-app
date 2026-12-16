@@ -50,7 +50,7 @@ export default function CalendarAgenda({
   const dayFormat = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
-    <div ref={scrollRef} className="relative flex-1 min-h-0 overflow-y-auto overscroll-contain pb-6">
+    <div ref={scrollRef} className="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain pb-6">
       <ol className="flex flex-col">
         {days.map(({ date, dayStr, pages }) => {
           const isToday = dayStr === todayStr;

@@ -98,7 +98,10 @@ export const authConfig: NextAuthConfig = {
       // before sending the visitor to sign in — a long shared text would not survive the
       // trip as a `callbackUrl` query (Auth.js keeps it in a 4 KB cookie for OAuth).
       const isQuickAdd = cleanPath === '/quick-add';
-      if (isApiAuth || isMcpRoute || isPublicAsset || isTauriEntry || isClientActivate || isOAuthApi || isWellKnown || isOAuthPage || isInstallPoll || isProjectWindowApi || isStripeWebhook || isInvite || isProspectWelcome || isHealthCheck || isDownloadProxy || isMailingPublic || isQuickAdd) return true;
+      // Desktop widget windows: signed out, the page says so and offers the main window —
+      // a sign-in screen squeezed into a 360-pixel widget would be a dead end.
+      const isDesktopWidget = cleanPath.startsWith('/widget/');
+      if (isApiAuth || isMcpRoute || isPublicAsset || isTauriEntry || isClientActivate || isOAuthApi || isWellKnown || isOAuthPage || isInstallPoll || isProjectWindowApi || isStripeWebhook || isInvite || isProspectWelcome || isHealthCheck || isDownloadProxy || isMailingPublic || isQuickAdd || isDesktopWidget) return true;
 
       // Public marketing pages (pricing, contact) are always accessible
       if (isPublicMarketingRoute) return true;

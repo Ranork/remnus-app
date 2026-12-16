@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { ArrowLeftRight, Bell, Check, Copy, FileCode2, Globe, History, MoreHorizontal, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Bell, Check, Copy, FileCode2, Globe, History, MonitorUp, MoreHorizontal, Trash2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +30,7 @@ export default function PageActionsMenu({
   onDuplicate,
   onDelete,
   onReminder,
+  onPinToDesktop,
 }: {
   widthMode: PageWidthMode;
   onWidthChange: (mode: PageWidthMode) => void;
@@ -41,7 +42,10 @@ export default function PageActionsMenu({
   onDelete?: () => void;
   /** The person's own reminder on this card (database rows with a date column; viewers too). */
   onReminder?: () => void;
+  /** Desktop app only: put this page on the desktop as a widget. */
+  onPinToDesktop?: () => void;
 }) {
+  const tWidgets = useTranslations('Widgets'); // i18n-client: Widgets.add*
   const t = useTranslations('Page');
   const tWs = useTranslations('Workspace');
   const tSharing = useTranslations('Sharing');
@@ -72,12 +76,19 @@ export default function PageActionsMenu({
             </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>
-        {(onShare || onMarkdown || onHistory || onReminder) && <DropdownMenuSeparator className="hidden lg:block" />}
+        {(onShare || onMarkdown || onHistory || onReminder || onPinToDesktop) && <DropdownMenuSeparator className="hidden lg:block" />}
 
         {onReminder && (
           <DropdownMenuItem onClick={onReminder}>
             <Bell />
             {tReminders('cardMenuItem')}
+          </DropdownMenuItem>
+        )}
+
+        {onPinToDesktop && (
+          <DropdownMenuItem onClick={onPinToDesktop}>
+            <MonitorUp />
+            {tWidgets('addToDesktop')}
           </DropdownMenuItem>
         )}
 

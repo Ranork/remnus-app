@@ -1,6 +1,6 @@
 'use client';
 import { NodeViewWrapper } from '@tiptap/react';
-import { useRouter } from 'next/navigation';
+import { useOpenAppPage } from '@/lib/desktop/widgetHost';
 import { useTranslations } from 'next-intl';
 import { Lock, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -17,7 +17,7 @@ export default function ChildBlockView({
   decorations?: readonly any[];
 }) {
   const { itemId, databaseId, title, itemType, icon, iconColor } = node.attrs;
-  const router = useRouter();
+  const openAppPage = useOpenAppPage();
   const tabs = useTabs();
   const t = useTranslations('Editor');
   const tPage = useTranslations('Page');
@@ -50,7 +50,7 @@ export default function ChildBlockView({
     }
 
     if (newTab) tabs!.openInNewTab(href);
-    else router.push(href);
+    else openAppPage(href);
   };
 
   // Drag + delete/duplicate are handled by the global BlockDragHandle (gutter),

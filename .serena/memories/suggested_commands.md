@@ -28,6 +28,7 @@ npm run test:column-defaults  # MCP rows get the same column defaults as app row
 npm run test:quick-add  # Quick add (Mobile PWA phase 2): capture text rules + share folding, targets (no viewer/hidden workspace), idempotent capture by device row id, column defaults (DATABASE_URL="file:local.db"; refuses remote)
 npm run test:oauth-refresh  # refresh grant: rotation, cross-instance replay, races, theft, legacy rows (DATABASE_URL="file:local.db"; refuses remote)
 npm run test:row-selection  # what bulk selection may pick in a grouped view (no database)
+npm run test:widget-target  # desktop widget addresses: ?db=&v= / ?page= / ?dashboard= / o= opacity, shell character check, APP_HREF_RE (no database)
 # Real type check while .next/dev/types/routes.d.ts is half-written: a syntax error there makes tsc skip ALL semantic
 # checks ("only .next errors" ≠ clean). Restart dev to regenerate it, or tsc -p a temp config that excludes .next/dev
 # and next-env.d.ts (next-env imports that file) and includes .next/types instead.

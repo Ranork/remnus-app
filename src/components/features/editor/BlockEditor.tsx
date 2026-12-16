@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useEffect, useMemo, useState, forwardRef, useImperativeHandle } from 'react';
-import { useRouter } from 'next/navigation';
+import { useOpenAppPage } from '@/lib/desktop/widgetHost';
 import { useTranslations } from 'next-intl';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -265,7 +265,8 @@ const BlockEditor = forwardRef<BlockEditorHandle, Props>(function BlockEditor({
   const canEditWorkspace = useCanEdit(workspaceId);
   const editable = editableProp && canEditWorkspace;
   const editorRef = useRef<any>(null);
-  const router = useRouter();
+  // router.push, or — inside a desktop widget — the main window.
+  const openAppPage = useOpenAppPage();
   const tEditor = useTranslations('Editor');
 
   useImperativeHandle(ref, () => ({
@@ -480,7 +481,7 @@ const BlockEditor = forwardRef<BlockEditorHandle, Props>(function BlockEditor({
         if (isInternal) {
           const md = editorRef.current?.getMarkdown?.();
           const save = onImmediateSaveRef.current;
-          const go = () => router.push(href);
+          const go = () => openAppPage(href);
           if (md && typeof save === 'function') {
             Promise.resolve(save(md)).catch(() => {}).finally(go);
           } else {

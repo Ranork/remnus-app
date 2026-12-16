@@ -45,6 +45,31 @@ const FIRST_VISIT_WINDOW_DAYS = 7;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-16-desktop-widgets',
+    date: '2026-12-16',
+    category: 'new',
+    title: {
+      en: 'Widgets on your desktop',
+      tr: 'Masaüstünüzde widget’lar',
+      de: 'Widgets auf Ihrem Desktop',
+      es: 'Widgets en tu escritorio',
+      fr: 'Des widgets sur votre bureau',
+      hi: 'आपके डेस्कटॉप पर विजेट',
+      ru: 'Виджеты на рабочем столе',
+      zh: '桌面上的小组件',
+    },
+    summary: {
+      en: 'In the desktop app, pin a calendar, a table, a page or a dashboard to your desktop as a widget you can move, resize and make see-through; it stays put even when you show the desktop and comes back in the same spot every time your computer starts.',
+      tr: 'Masaüstü uygulamasında bir takvimi, tabloyu, sayfayı ya da panoyu taşıyıp boyutlandırabileceğiniz ve saydamlığını ayarlayabileceğiniz bir widget olarak masaüstünüze sabitleyin; masaüstünü gösterdiğinizde bile yerinde kalır ve bilgisayarınız her açıldığında aynı yerde yeniden açılır.',
+      de: 'Heften Sie in der Desktop-App einen Kalender, eine Tabelle, eine Seite oder ein Dashboard als Widget an Ihren Desktop, das Sie verschieben, in der Größe ändern und durchscheinend machen können; es bleibt auch beim Anzeigen des Desktops sichtbar und erscheint bei jedem Start Ihres Computers an derselben Stelle wieder.',
+      es: 'En la aplicación de escritorio, fija en tu escritorio un calendario, una tabla, una página o un panel como un widget que puedes mover, redimensionar y hacer translúcido; sigue ahí aunque muestres el escritorio y vuelve al mismo sitio cada vez que inicias el ordenador.',
+      fr: 'Dans l’application de bureau, épinglez un calendrier, un tableau, une page ou un tableau de bord sur votre bureau sous forme de widget que vous pouvez déplacer, redimensionner et rendre translucide ; il reste en place même quand vous affichez le bureau et revient au même endroit à chaque démarrage de votre ordinateur.',
+      hi: 'डेस्कटॉप ऐप में किसी कैलेंडर, तालिका, पेज या डैशबोर्ड को ऐसे विजेट के रूप में अपने डेस्कटॉप पर पिन करें जिसे आप खिसका, छोटा-बड़ा और पारदर्शी कर सकें; डेस्कटॉप दिखाने पर भी वह अपनी जगह बना रहता है और कंप्यूटर चालू होने पर हर बार उसी जगह लौट आता है।',
+      ru: 'В настольном приложении закрепите на рабочем столе календарь, таблицу, страницу или дашборд в виде виджета, который можно перемещать, менять в размере и делать полупрозрачным; он остаётся на месте, даже когда вы сворачиваете все окна, и при каждом запуске компьютера появляется там же.',
+      zh: '在桌面应用中，把日历、表格、页面或仪表板作为可移动、可调整大小、可调透明度的小组件固定在桌面上；即使显示桌面它也会留在原处，每次开机都会回到同一位置。',
+    },
+  },
+  {
     id: '2026-12-10-desktop-taskbar-icon',
     date: '2026-12-10',
     category: 'fixed',

@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from 'react';
 import { useProgressiveLimit } from '@/lib/useProgressiveLimit';
-import { useRouter } from 'next/navigation';
+import { useOpenAppPage } from '@/lib/desktop/widgetHost';
 import { GripVertical, MoreHorizontal, Trash2, Plus, Copy, ExternalLink, ArrowUpRight, Maximize2, Link2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, KanbanSquare } from 'lucide-react';
 import { normalizeOption, formatDateValue } from '@/lib/types/properties';
 import { useLocale, useTranslations } from 'next-intl';
@@ -94,14 +94,15 @@ export default function KanbanBoard({
   const t = useTranslations('Database');
   const tPage = useTranslations('Page');
   const locale = useLocale();
-  const router = useRouter();
+  // router.push, or — inside a desktop widget — the main window.
+  const openAppPage = useOpenAppPage();
   const schema = database.schema as any[];
 
   // Notion-style right-click menu for cards
   const cardMenu = useContextMenu();
   const buildCardMenu = (pageId: string): MenuItem[] => [
     { id: 'open', label: t('open'), icon: ArrowUpRight, onSelect: () => onCardClick(pageId) },
-    { id: 'open-full', label: t('openInFullPage'), icon: Maximize2, onSelect: () => router.push(`/db/${database.id}/${pageId}`) },
+    { id: 'open-full', label: t('openInFullPage'), icon: Maximize2, onSelect: () => openAppPage(`/db/${database.id}/${pageId}`) },
     { id: 'copy-link', label: t('copyLink'), icon: Link2, onSelect: () => { navigator.clipboard?.writeText(`${window.location.origin}/db/${database.id}/${pageId}`); } },
     ...(readOnly ? [] : [
       { kind: 'separator' } as MenuItem,

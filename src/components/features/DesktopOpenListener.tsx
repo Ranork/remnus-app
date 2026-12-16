@@ -5,6 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useTabs } from '@/components/providers/TabsContext';
 import type { ShellItemRow } from '@/lib/actions/workspace';
 import { DESKTOP_OPEN_EVENT, setShellListening, takeHeldOpenLink, workspaceIdOf } from '@/lib/desktop/openLink';
+import { APP_HREF_RE } from '@/lib/desktop/widgetTarget';
+
+/** A desktop widget asks this window to open an app page (src-tauri/src/widgets.rs). */
+const DESKTOP_OPEN_HREF_EVENT = 'desktop-open-href';
 
 /** A settled content page, where a soft navigation into a new tab is safe. */
 const CONTENT_PATH_RE = /^\/(page|db|dashboard|graph)\//;
@@ -93,11 +97,31 @@ export default function DesktopOpenListener({ items }: { items: ShellItemRow[] }
           const id = workspaceIdOf(event.payload);
           if (id) openWorkspace(id, false);
         });
+        // A widget's "open in Remnus", or a row/page opened from one: the page in a tab of
+        // this window (an open tab showing it is brought forward). Only app paths of the
+        // known shapes — the shell checks too, this window decides.
+        const offHref = await listen(DESKTOP_OPEN_HREF_EVENT, (event) => {
+          const href = (event.payload as { href?: unknown } | null)?.href;
+          if (typeof href !== 'string' || !APP_HREF_RE.test(href) || href === '/app') return;
+          const tabs = tabsRef.current;
+          if (!tabs) {
+            routerRef.current.push(href);
+            return;
+          }
+          const path = href.split('?')[0];
+          const open = tabs.tabs.find((t) => t.href === path);
+          if (open && path === href) tabs.activateTab(open.id);
+          else tabs.openInNewTab(href);
+        });
         if (cancelled) {
           off();
+          offHref();
           return;
         }
-        unlisten = off;
+        unlisten = () => {
+          off();
+          offHref();
+        };
         setShellListening(true);
         const held = takeHeldOpenLink();
         if (held) openWorkspace(held, true);

@@ -21,6 +21,8 @@ import type { WorkspaceItemRow } from '@/lib/actions/workspace';
 import type { PageProvenance } from '@/lib/agentPresence';
 import { useCanEdit } from '@/components/providers/WorkspaceRoleContext';
 import ViewOnlyBadge from './ViewOnlyBadge';
+import { useInWidget } from '@/lib/desktop/widgetHost';
+import { usePinToDesktop } from './widget/usePinToDesktop';
 
 function debounce<T extends (...args: any[]) => any>(fn: T, delay: number) {
   let timer: ReturnType<typeof setTimeout>;
@@ -52,6 +54,9 @@ export default function StandalonePageEditor({
   const tWs = useTranslations('Workspace');
   // A Viewer reads: no title, icon, body, share or history edits (the server refuses them too).
   const canEdit = useCanEdit(item.workspaceId);
+  // Inside a desktop widget: the body only — the widget's bar already names the page.
+  const inWidget = useInWidget();
+  const pinToDesktop = usePinToDesktop();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [title, setTitle] = useState(item.title);
   const savedTitle = useRef(item.title);
@@ -173,7 +178,9 @@ export default function StandalonePageEditor({
   );
 
   return (
-    <div className={pageContainerClass(widthMode)}>
+    <div className={inWidget ? 'px-3 pt-2 pb-8' : pageContainerClass(widthMode)}>
+      {inWidget && <SaveStatus state={saveState} className="pointer-events-none fixed bottom-3 right-4 z-10" />}
+      {!inWidget && (<>
       <div className="mb-8 flex min-h-8 items-center justify-between gap-3">
         <div className="min-w-0">
           {/* Back link only for sub-pages — climbs to the parent page. Top-level
@@ -203,6 +210,7 @@ export default function StandalonePageEditor({
             onShare={canEdit ? () => setShowShareModal(true) : undefined}
             onMarkdown={canEdit ? () => setMarkdownDraft(editorRef.current?.getMarkdown() ?? page.content) : undefined}
             onHistory={canEdit ? () => setShowHistory(true) : undefined}
+            onPinToDesktop={pinToDesktop ? () => pinToDesktop({ kind: 'page', id: item.id }, title || t('untitled')) : undefined}
           />
         </div>
 
@@ -308,6 +316,7 @@ export default function StandalonePageEditor({
           <CommentsJumpLink count={commentCount} onJump={() => setFloatPanel('comments')} />
         </div>
       )}
+      </>)}
 
       <BlockEditor
         ref={editorRef}
@@ -322,7 +331,7 @@ export default function StandalonePageEditor({
       />
 
       {/* Comments, knowledge, backlinks and the local map: a floating group in the page's corner (U4). */}
-      <PageFloat
+      {!inWidget && <PageFloat
         workspaceId={item.workspaceId}
         pageId={item.id}
         open={floatPanel}
@@ -330,7 +339,7 @@ export default function StandalonePageEditor({
         onCommentCount={setCommentCount}
         reviewSignal={reviewSignal}
         onReviewed={bumpReview}
-      />
+      />}
     </div>
   );
 }

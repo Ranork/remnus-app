@@ -36,3 +36,18 @@ commands.allow = [
   "run_claude_connect",
   "install_remnus_skill",
 ]
+
+[[permission]]
+identifier = "allow-widgets"
+description = "Allows creating, listing, changing and removing desktop widget windows, opening a path in the main window, and reading/setting autostart."
+commands.allow = [
+  "widget_list",
+  "widget_get",
+  "widget_create",
+  "widget_update",
+  "widget_remove",
+  "widget_show",
+  "widget_open_in_main",
+  "autostart_get",
+  "autostart_set",
+]

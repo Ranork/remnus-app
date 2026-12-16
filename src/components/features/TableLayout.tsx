@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useMemo, useRef, useState, useEffect, useSyncExternalStore } from 'react';
-import { useRouter } from 'next/navigation';
+import { useOpenAppPage } from '@/lib/desktop/widgetHost';
 import { formatDateValue, normalizeOption, type SelectOption } from '@/lib/types/properties';
 import { useLocale, useTranslations } from 'next-intl';
 import InlineCellEditor from './InlineCellEditor';
@@ -125,7 +125,8 @@ export default function TableLayout({
   const t = useTranslations('Database');
   const tPage = useTranslations('Page');
   const locale = useLocale();
-  const router = useRouter();
+  // router.push, or — inside a desktop widget — the main window.
+  const openAppPage = useOpenAppPage();
   const schema: any[] = useMemo(() => database.schema ?? [], [database.schema]);
   // Stable between hover/drag re-renders so memoized rows can skip them.
   const visibleCols = useMemo(() => getVisibleColumns(schema, columnOrder, hiddenColumns), [schema, columnOrder, hiddenColumns]);
@@ -158,7 +159,7 @@ export default function TableLayout({
   });
   const buildRowMenu = (pageId: string): MenuItem[] => [
     { id: 'open', label: t('open'), icon: ArrowUpRight, onSelect: () => onRowClick(pageId) },
-    { id: 'open-full', label: t('openInFullPage'), icon: Maximize2, onSelect: () => router.push(`/db/${database.id}/${pageId}`) },
+    { id: 'open-full', label: t('openInFullPage'), icon: Maximize2, onSelect: () => openAppPage(`/db/${database.id}/${pageId}`) },
     { id: 'copy-link', label: t('copyLink'), icon: Link2, onSelect: () => { navigator.clipboard?.writeText(`${window.location.origin}/db/${database.id}/${pageId}`); } },
     ...(readOnly ? [] : [
       { kind: 'separator' } as MenuItem,
