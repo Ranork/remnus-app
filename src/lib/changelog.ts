@@ -45,6 +45,31 @@ const FIRST_VISIT_WINDOW_DAYS = 7;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-17-widgets-stay-put-per-screen',
+    date: '2026-12-17',
+    category: 'improved',
+    title: {
+      en: 'Widgets stay where you put them on every screen',
+      tr: 'Widget’lar her ekranda koyduğunuz yerde kalıyor',
+      de: 'Widgets bleiben auf jedem Bildschirm, wo Sie sie hingesetzt haben',
+      es: 'Los widgets se quedan donde los pusiste en cada pantalla',
+      fr: 'Les widgets restent là où vous les avez mis, sur chaque écran',
+      hi: 'विजेट हर स्क्रीन पर वहीं रहते हैं जहाँ आपने उन्हें रखा',
+      ru: 'Виджеты остаются там, где вы их поставили, на любом экране',
+      zh: '小组件在每块屏幕上都留在你放的位置',
+    },
+    summary: {
+      en: 'Desktop widgets now remember where you put them for each monitor and resolution, and on a screen they have not been on yet they keep the same distance to the nearest edges instead of landing in the middle.',
+      tr: 'Masaüstü widget’ları artık her monitör ve çözünürlük için koyduğunuz yeri hatırlıyor, daha önce açılmadıkları bir ekranda da ortaya kaymak yerine en yakın kenarlara aynı uzaklıkta duruyor.',
+      de: 'Desktop-Widgets merken sich jetzt für jeden Monitor und jede Auflösung, wo Sie sie platziert haben, und halten auf einem Bildschirm, auf dem sie noch nicht waren, denselben Abstand zu den nächsten Rändern, statt in der Mitte zu landen.',
+      es: 'Los widgets de escritorio ahora recuerdan dónde los colocaste en cada monitor y resolución, y en una pantalla en la que aún no han estado mantienen la misma distancia a los bordes más cercanos en lugar de acabar en el centro.',
+      fr: 'Les widgets de bureau retiennent désormais l’endroit où vous les avez placés pour chaque écran et chaque résolution, et sur un écran où ils ne sont encore jamais allés ils gardent la même distance aux bords les plus proches au lieu d’atterrir au milieu.',
+      hi: 'डेस्कटॉप विजेट अब हर मॉनिटर और रेज़ोल्यूशन के लिए याद रखते हैं कि आपने उन्हें कहाँ रखा था, और जिस स्क्रीन पर वे पहले नहीं रहे वहाँ बीच में आने के बजाय नज़दीकी किनारों से उतनी ही दूरी पर रहते हैं।',
+      ru: 'Виджеты рабочего стола теперь запоминают, куда вы их поставили, для каждого монитора и разрешения, а на экране, где их ещё не было, сохраняют то же расстояние до ближайших краёв, а не оказываются посередине.',
+      zh: '桌面小组件现在会按每个显示器和分辨率记住你放置的位置，在从未出现过的屏幕上也会与最近的边缘保持相同距离，而不会跑到屏幕中间。',
+    },
+  },
+  {
     id: '2026-12-16-desktop-widgets',
     date: '2026-12-16',
     category: 'new',

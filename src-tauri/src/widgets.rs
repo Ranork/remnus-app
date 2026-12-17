@@ -1,6 +1,8 @@
 //! Desktop widgets: small frameless windows that each show one thing from Remnus — a
 //! database view (a calendar, a table, a board…), a page or a dashboard — and stay where
-//! the user put them.
+//! the user put them: per arrangement of monitors, so a widget goes back to its own place
+//! on each screen setup (another monitor, another resolution, another scale), and on one it
+//! was never put on it keeps its distance to the nearest screen edges.
 //!
 //! The shell owns only the window: its place, its size, whether it sits under every other
 //! window ("desktop") or over them ("top"), how solid its background is, and which
@@ -19,7 +21,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tauri::{
@@ -67,6 +69,16 @@ const MARGIN: f64 = 24.0;
 const CASCADE: f64 = 32.0;
 /// Background opacity in percent; below this the content would float on nothing.
 const MIN_OPACITY: u8 = 20;
+/// How many monitor arrangements a widget remembers its place in.
+const MAX_PLACEMENTS: usize = 8;
+/// Wait this long after the last sign of a display change before putting the widgets back.
+const RELAYOUT_DELAY: Duration = Duration::from_millis(700);
+/// After the widgets are put back, a move is still the system settling its windows (it
+/// moves them more than once after a display change): undone, not kept.
+const SETTLE: Duration = Duration::from_millis(1500);
+/// Putting back is retried this often per arrangement, never more: a window the system
+/// keeps moving must not be fought forever.
+const MAX_RELAYOUT_PASSES: u8 = 3;
 
 fn full_opacity() -> u8 {
     100
@@ -82,12 +94,54 @@ pub enum WidgetMode {
     Top,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy)]
+/// A rectangle in physical pixels: a window's outer position + inner size, a monitor or its
+/// work area.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 struct Bounds {
     x: i32,
     y: i32,
     width: u32,
     height: u32,
+}
+
+impl Bounds {
+    fn right(&self) -> i64 {
+        self.x as i64 + self.width as i64
+    }
+    fn bottom(&self) -> i64 {
+        self.y as i64 + self.height as i64
+    }
+    fn overlap(&self, other: &Bounds) -> i64 {
+        let w = (self.right().min(other.right()) - (self.x.max(other.x) as i64)).max(0);
+        let h = (self.bottom().min(other.bottom()) - (self.y.max(other.y) as i64)).max(0);
+        w * h
+    }
+}
+
+/// A monitor as placing a widget needs it.
+#[derive(Clone, Debug)]
+struct Display {
+    name: String,
+    /// The whole screen: what tells one arrangement from another.
+    rect: Bounds,
+    /// The screen without the taskbar: what a widget is placed in.
+    area: Bounds,
+    scale: f64,
+    primary: bool,
+}
+
+/// Where the user put a widget in one arrangement of monitors.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct Placement {
+    /// The arrangement (`layout_key`).
+    layout: String,
+    bounds: Bounds,
+    /// The monitor it was on — its name, work area and scale carry the place over to an
+    /// arrangement the widget was never put in (`carry`).
+    monitor: String,
+    area: Bounds,
+    scale: f64,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -102,8 +156,11 @@ struct WidgetEntry {
     label: String,
     #[serde(default)]
     mode: WidgetMode,
-    /// Outer position + inner size in physical pixels, as the window last reported them.
+    /// Its place in each arrangement of monitors it was put in, the most recent first.
     #[serde(default)]
+    placements: Vec<Placement>,
+    /// Before placements: one place for every screen. Read, used once, never written.
+    #[serde(default, skip_serializing)]
     bounds: Option<Bounds>,
     /// How solid the background is, in percent (`MIN_OPACITY..=100`).
     #[serde(default = "full_opacity")]
@@ -121,11 +178,34 @@ struct WidgetFile {
     autostart_defaulted: bool,
 }
 
+impl WidgetEntry {
+    /// Keep `p` as the widget's place in its arrangement, the most recent one first.
+    fn remember(&mut self, p: Placement) {
+        self.placements.retain(|q| q.layout != p.layout);
+        self.placements.insert(0, p);
+        self.placements.truncate(MAX_PLACEMENTS);
+        self.bounds = None;
+    }
+}
+
+#[derive(Default)]
+struct LayoutState {
+    /// The arrangement of monitors the widgets were last placed for; empty until known.
+    key: String,
+    /// Until then a move is the system settling the windows, not the user.
+    settling_until: Option<Instant>,
+    /// Times the widgets were put back for `key`.
+    passes: u8,
+}
+
 #[derive(Default)]
 pub struct WidgetStore {
     file: Mutex<WidgetFile>,
     /// Bumped by every change; a delayed save writes only if it is still the latest.
     save_gen: AtomicU64,
+    layout: Mutex<LayoutState>,
+    /// Same as `save_gen`, for putting the widgets back after a display change.
+    relayout_gen: AtomicU64,
 }
 
 #[derive(Serialize, Clone)]
@@ -261,18 +341,127 @@ fn with_entry<R: Runtime, T>(app: &AppHandle<R>, id: &str, f: impl FnOnce(&mut W
 
 // ── windows ─────────────────────────────────────────────────────────────────
 
+/// The monitors there are now, left to right.
+fn displays<R: Runtime>(app: &AppHandle<R>) -> Vec<Display> {
+    let Ok(monitors) = app.available_monitors() else { return Vec::new() };
+    let primary = app.primary_monitor().ok().flatten();
+    let mut list: Vec<Display> = monitors
+        .iter()
+        .map(|m| {
+            let (pos, size, area) = (m.position(), m.size(), m.work_area());
+            Display {
+                name: m.name().cloned().unwrap_or_default(),
+                rect: Bounds { x: pos.x, y: pos.y, width: size.width, height: size.height },
+                area: Bounds {
+                    x: area.position.x,
+                    y: area.position.y,
+                    width: area.size.width,
+                    height: area.size.height,
+                },
+                scale: m.scale_factor(),
+                primary: primary.as_ref().is_some_and(|p| {
+                    p.name() == m.name() && p.position().x == pos.x && p.position().y == pos.y
+                }),
+            }
+        })
+        .collect();
+    list.sort_by_key(|d| (d.rect.x, d.rect.y));
+    list
+}
+
+/// One arrangement of monitors: where each one is, how big, at what scale. Empty when there
+/// is no monitor to go by. The taskbar is not part of it: moving it keeps every place.
+fn layout_key(displays: &[Display]) -> String {
+    let mut parts: Vec<String> = displays
+        .iter()
+        .map(|d| {
+            let r = d.rect;
+            format!("{},{},{}x{}@{}", r.x, r.y, r.width, r.height, (d.scale * 100.0).round() as i64)
+        })
+        .collect();
+    parts.sort();
+    parts.join(";")
+}
+
+/// The monitor a window is on: the one holding the most of it.
+fn display_of<'a>(displays: &'a [Display], b: &Bounds) -> Option<&'a Display> {
+    displays
+        .iter()
+        .map(|d| (d.rect.overlap(b), d))
+        .filter(|(o, _)| *o > 0)
+        .max_by_key(|(o, _)| *o)
+        .map(|(_, d)| d)
+}
+
 /// True when the window's top strip (where it is dragged from) is on some monitor: a
 /// widget left on a monitor that is gone since would otherwise reopen out of reach.
-fn is_reachable<R: Runtime>(app: &AppHandle<R>, b: &Bounds) -> bool {
-    let Ok(monitors) = app.available_monitors() else { return false };
-    let (left, top) = (b.x + 16, b.y + 8);
-    let right = b.x + b.width.min(10_000) as i32 - 16;
-    monitors.iter().any(|m| {
-        let area = m.work_area();
-        let (mx, my) = (area.position.x, area.position.y);
-        let (mw, mh) = (area.size.width as i32, area.size.height as i32);
-        top >= my && top < my + mh && right > mx && left < mx + mw
+fn is_reachable(displays: &[Display], b: &Bounds) -> bool {
+    let (left, top) = (b.x as i64 + 16, b.y as i64 + 8);
+    let right = b.x as i64 + b.width.min(10_000) as i64 - 16;
+    displays.iter().any(|d| {
+        let a = d.area;
+        top >= a.y as i64 && top < a.bottom() && right > a.x as i64 && left < a.right()
     })
+}
+
+/// The widget at `b`, kept as its place in the arrangement `key`.
+fn placement_in(displays: &[Display], key: &str, b: Bounds) -> Option<Placement> {
+    if key.is_empty() {
+        return None;
+    }
+    let d = display_of(displays, &b)?;
+    Some(Placement { layout: key.to_string(), bounds: b, monitor: d.name.clone(), area: d.area, scale: d.scale })
+}
+
+/// One axis of `carry`: the same distance to the nearer edge, at the new scale, inside the
+/// new work area.
+fn carry_axis(pos: i32, len: u32, from: (i32, u32), to: (i32, u32), ratio: f64, new_len: i64) -> i32 {
+    let scaled = |v: i64| (v as f64 * ratio).round() as i64;
+    let before = pos as i64 - from.0 as i64;
+    let after = (from.0 as i64 + from.1 as i64) - (pos as i64 + len as i64);
+    let (start, end) = (to.0 as i64, to.0 as i64 + to.1 as i64);
+    let at = if after < before { end - scaled(after) - new_len } else { start + scaled(before) };
+    at.clamp(start, (end - new_len).max(start)) as i32
+}
+
+/// A place carried to a monitor (or a screen setup) it was not chosen on: the same size and
+/// the same distance to the nearer left/right and top/bottom edge of the work area, in
+/// logical pixels — a widget kept under another one at the top right stays there whatever
+/// the resolution — and never outside the work area.
+fn carry(p: &Placement, to: &Display) -> Bounds {
+    let ratio = if p.scale > 0.0 && to.scale > 0.0 { to.scale / p.scale } else { 1.0 };
+    let (b, from, area) = (p.bounds, p.area, to.area);
+    let width = ((b.width as f64 * ratio).round() as i64).clamp(1, (area.width as i64).max(1));
+    let height = ((b.height as f64 * ratio).round() as i64).clamp(1, (area.height as i64).max(1));
+    Bounds {
+        x: carry_axis(b.x, b.width, (from.x, from.width), (area.x, area.width), ratio, width),
+        y: carry_axis(b.y, b.height, (from.y, from.height), (area.y, area.height), ratio, height),
+        width: width as u32,
+        height: height as u32,
+    }
+}
+
+/// Where a widget goes in the arrangement `key`: its own place there, or else the place it
+/// was last put in, carried to the same monitor (by name) or the primary one.
+fn place(placements: &[Placement], displays: &[Display], key: &str) -> Option<Bounds> {
+    if let Some(p) = placements.iter().find(|p| p.layout == key) {
+        if is_reachable(displays, &p.bounds) {
+            return Some(p.bounds);
+        }
+    }
+    let last = placements.first()?;
+    let to = displays
+        .iter()
+        .find(|d| !last.monitor.is_empty() && d.name == last.monitor)
+        .or_else(|| displays.iter().find(|d| d.primary))
+        .or_else(|| displays.first())?;
+    Some(carry(last, to))
+}
+
+/// Where a widget goes now: its place, else (a widget saved before places) its one old
+/// position if that is on a monitor, else nowhere yet.
+fn target_bounds(entry: &WidgetEntry, displays: &[Display], key: &str) -> Option<Bounds> {
+    place(&entry.placements, displays, key).or_else(|| entry.bounds.filter(|b| is_reachable(displays, b)))
 }
 
 /// A new widget's place: the primary monitor's top-right corner, each next one a step
@@ -354,11 +543,18 @@ fn apply_mode<R: Runtime>(window: &WebviewWindow<R>, mode: WidgetMode) {
     }
 }
 
-/// Keeps the widgets on the desktop while the app runs: when Explorer restarts, the
-/// desktop window is a new one — desktop-mode widgets are pinned to it again, and a widget
-/// whose window went away with the old one is opened again. Only on that change, so
-/// quitting (which closes every window) never races a reopen; a removed widget has no
-/// entry any more and a widget closed with Alt+F4 is only hidden.
+/// Keeps the widgets in place while the app runs.
+///
+/// When the monitors change (one plugged in or out, another resolution or scale) and the
+/// system moved no widget — so no window event said so — the widgets go to their places in
+/// the new arrangement. (Elsewhere a display change that moves no window keeps them where
+/// they are: monitor queries off the main thread are not safe on macOS.)
+///
+/// When Explorer restarts, the desktop window is a new one: desktop-mode widgets are
+/// pinned to it again, and a widget whose window went away with the old one is opened
+/// again. Only on that change, so quitting (which closes every window) never races a
+/// reopen; a removed widget has no entry any more and a widget closed with Alt+F4 is only
+/// hidden.
 pub fn watch<R: Runtime>(app: &AppHandle<R>) {
     if cfg!(not(all(windows, target_pointer_width = "64"))) {
         return;
@@ -367,7 +563,15 @@ pub fn watch<R: Runtime>(app: &AppHandle<R>) {
     let _ = std::thread::Builder::new().name("widget-watch".into()).spawn(move || {
         let mut last = desktop_pin::desktop();
         loop {
-            std::thread::sleep(Duration::from_secs(3));
+            std::thread::sleep(Duration::from_secs(2));
+            let key = layout_key(&displays(&app));
+            let moved_on = match store(&app).layout.lock() {
+                Ok(l) => !key.is_empty() && !l.key.is_empty() && l.key != key,
+                Err(_) => false,
+            };
+            if moved_on {
+                schedule_relayout(&app);
+            }
             let now = desktop_pin::desktop();
             if now == 0 || now == last {
                 continue;
@@ -446,19 +650,23 @@ fn open_window<R: Runtime>(app: &AppHandle<R>, entry: &WidgetEntry, index: usize
         })
         .build()?;
 
-    let bounds = entry
-        .bounds
-        .filter(|b| is_reachable(app, b))
-        .or_else(|| default_bounds(app, index));
+    let displays = displays(app);
+    let key = layout_key(&displays);
+    if let Ok(mut l) = store(app).layout.lock() {
+        if l.key.is_empty() {
+            l.key = key.clone();
+        }
+    }
+    let bounds = target_bounds(entry, &displays, &key).or_else(|| default_bounds(app, index));
     if let Some(b) = bounds {
-        // Position first: moving to a monitor of another scale rescales the window.
-        let _ = window.set_position(PhysicalPosition::new(b.x, b.y));
-        let _ = window.set_size(PhysicalSize::new(b.width, b.height));
-        // A new widget's place is kept at once: the next start must not cascade it again.
-        if entry.bounds.is_none() {
-            let id = entry.id.clone();
-            if with_entry(app, &id, |e| e.bounds = Some(b)).is_some() {
-                schedule_save(app);
+        set_bounds(&window, b);
+        // A new widget's place (or a widget's one old position) is kept at once: the next
+        // start must not cascade it again.
+        if entry.placements.is_empty() {
+            if let Some(p) = placement_in(&displays, &key, b) {
+                if with_entry(app, &entry.id, |e| e.remember(p)).is_some() {
+                    schedule_save(app);
+                }
             }
         }
     }
@@ -467,35 +675,7 @@ fn open_window<R: Runtime>(app: &AppHandle<R>, entry: &WidgetEntry, index: usize
     let id = entry.id.clone();
     let win = window.clone();
     window.on_window_event(move |event| match event {
-        WindowEvent::Moved(pos) => {
-            // Minimised windows report -32000; never keep that.
-            if pos.x <= -30_000 || pos.y <= -30_000 {
-                return;
-            }
-            let size = win.inner_size().map(|s| (s.width, s.height)).unwrap_or((0, 0));
-            let changed = with_entry(&handle, &id, |e| {
-                let b = e.bounds.get_or_insert(Bounds { x: pos.x, y: pos.y, width: size.0, height: size.1 });
-                b.x = pos.x;
-                b.y = pos.y;
-            });
-            if changed.is_some() {
-                schedule_save(&handle);
-            }
-        }
-        WindowEvent::Resized(size) => {
-            if size.width == 0 || size.height == 0 {
-                return;
-            }
-            let pos = win.outer_position().map(|p| (p.x, p.y)).unwrap_or((0, 0));
-            let changed = with_entry(&handle, &id, |e| {
-                let b = e.bounds.get_or_insert(Bounds { x: pos.0, y: pos.1, width: size.width, height: size.height });
-                b.width = size.width;
-                b.height = size.height;
-            });
-            if changed.is_some() {
-                schedule_save(&handle);
-            }
-        }
+        WindowEvent::Moved(_) | WindowEvent::Resized(_) => remember_bounds(&handle, &id, &win),
         WindowEvent::CloseRequested { api, .. } => {
             api.prevent_close();
             let _ = win.hide();
@@ -509,6 +689,99 @@ fn open_window<R: Runtime>(app: &AppHandle<R>, entry: &WidgetEntry, index: usize
         let _ = window.set_focus();
     }
     Ok(())
+}
+
+fn set_bounds<R: Runtime>(window: &WebviewWindow<R>, b: Bounds) {
+    // Position first: moving to a monitor of another scale rescales the window.
+    let _ = window.set_position(PhysicalPosition::new(b.x, b.y));
+    let _ = window.set_size(PhysicalSize::new(b.width, b.height));
+}
+
+/// A widget moved or was resized: where it is now becomes its place in the arrangement of
+/// monitors there is now. Unless that arrangement just changed — then it was the system
+/// that moved it (Windows pushes windows around when a monitor or a resolution changes),
+/// and the widget goes back to its place instead.
+fn remember_bounds<R: Runtime>(app: &AppHandle<R>, id: &str, win: &WebviewWindow<R>) {
+    let (Ok(pos), Ok(size)) = (win.outer_position(), win.inner_size()) else { return };
+    // Minimised windows report -32000; never keep that.
+    if pos.x <= -30_000 || pos.y <= -30_000 || size.width == 0 || size.height == 0 {
+        return;
+    }
+    let displays = displays(app);
+    let key = layout_key(&displays);
+    if key.is_empty() {
+        return;
+    }
+    let settled = match store(app).layout.lock() {
+        Ok(mut l) => {
+            if l.key.is_empty() {
+                l.key = key.clone();
+            }
+            l.key == key && l.settling_until.is_none_or(|t| Instant::now() >= t)
+        }
+        Err(_) => return,
+    };
+    if !settled {
+        schedule_relayout(app);
+        return;
+    }
+    let bounds = Bounds { x: pos.x, y: pos.y, width: size.width, height: size.height };
+    let Some(p) = placement_in(&displays, &key, bounds) else { return };
+    if with_entry(app, id, |e| e.remember(p)).is_some() {
+        schedule_save(app);
+    }
+}
+
+/// Put the widgets back soon — a display change moves windows in several steps — on the
+/// main thread, where monitors and windows are read everywhere safely.
+fn schedule_relayout<R: Runtime>(app: &AppHandle<R>) {
+    let gen = store(app).relayout_gen.fetch_add(1, Ordering::SeqCst) + 1;
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(RELAYOUT_DELAY).await;
+        if store(&handle).relayout_gen.load(Ordering::SeqCst) == gen {
+            let main = handle.clone();
+            let _ = handle.run_on_main_thread(move || relayout(&main));
+        }
+    });
+}
+
+/// Every widget (shown or hidden) to its place in the arrangement of monitors there is now.
+fn relayout<R: Runtime>(app: &AppHandle<R>) {
+    let displays = displays(app);
+    let key = layout_key(&displays);
+    if key.is_empty() {
+        return;
+    }
+    match store(app).layout.lock() {
+        Ok(mut l) => {
+            if l.key != key {
+                l.key = key.clone();
+                l.passes = 0;
+            }
+            if l.passes >= MAX_RELAYOUT_PASSES {
+                return;
+            }
+            l.passes += 1;
+            l.settling_until = Some(Instant::now() + SETTLE);
+        }
+        Err(_) => return,
+    }
+    let entries: Vec<WidgetEntry> = match store(app).file.lock() {
+        Ok(guard) => guard.widgets.clone(),
+        Err(_) => return,
+    };
+    for entry in &entries {
+        let Some(window) = app.get_webview_window(&label_of(&entry.id)) else { continue };
+        let Some(b) = target_bounds(entry, &displays, &key) else { continue };
+        let now = match (window.outer_position(), window.inner_size()) {
+            (Ok(p), Ok(s)) => Some(Bounds { x: p.x, y: p.y, width: s.width, height: s.height }),
+            _ => None,
+        };
+        if now != Some(b) {
+            set_bounds(&window, b);
+        }
+    }
 }
 
 /// Bring back every saved widget (app start, "Show Widgets").
@@ -532,6 +805,7 @@ pub fn create<R: Runtime>(app: &AppHandle<R>, query: String, label: String) -> R
         query,
         label: clean_label(&label),
         mode: WidgetMode::Desktop,
+        placements: Vec::new(),
         bounds: None,
         opacity: full_opacity(),
     };
@@ -710,5 +984,113 @@ mod tests {
         assert!(is_app_href("/db/a?v=b"));
         assert!(!is_app_href("//evil.com"));
         assert!(!is_app_href("https://evil.com"));
+    }
+
+    fn rect(x: i32, y: i32, width: u32, height: u32) -> Bounds {
+        Bounds { x, y, width, height }
+    }
+
+    /// A monitor whose taskbar takes `bar` px at the bottom.
+    fn display(name: &str, r: Bounds, bar: u32, scale: f64, primary: bool) -> Display {
+        Display { name: name.into(), rect: r, area: rect(r.x, r.y, r.width, r.height - bar), scale, primary }
+    }
+
+    fn placed(displays: &[Display], b: Bounds) -> Placement {
+        placement_in(displays, &layout_key(displays), b).unwrap()
+    }
+
+    #[test]
+    fn a_place_keeps_its_distance_to_the_nearer_edges() {
+        // 2560x1440 at 100%: 512x640 widget 24 px from the right, 560 px from the top.
+        let big = [display("\\\\.\\DISPLAY1", rect(0, 0, 2560, 1440), 48, 1.0, true)];
+        let p = placed(&big, rect(2560 - 24 - 512, 560, 512, 640));
+        // The same place on a 2880x1920 screen at 200%: twice the pixels, same logical gaps.
+        // Bottom gap 1392 - 1200 = 192 < top gap 560, so it keeps the bottom one.
+        let laptop = display("\\\\.\\DISPLAY1", rect(0, 0, 2880, 1920), 96, 2.0, true);
+        let b = carry(&p, &laptop);
+        assert_eq!((b.width, b.height), (1024, 1280));
+        assert_eq!(b.x as i64 + b.width as i64, 2880 - 48);
+        assert_eq!(b.y as i64 + b.height as i64, 1920 - 96 - 384);
+        // Top-left stays top-left.
+        let p = placed(&big, rect(40, 30, 300, 200));
+        let b = carry(&p, &laptop);
+        assert_eq!(b, rect(80, 60, 600, 400));
+    }
+
+    #[test]
+    fn a_carried_place_stays_inside_the_work_area() {
+        let big = [display("A", rect(0, 0, 2560, 1440), 40, 1.0, true)];
+        let p = placed(&big, rect(1800, 100, 700, 1200));
+        let small = display("A", rect(0, 0, 1280, 800), 40, 1.0, true);
+        let b = carry(&p, &small);
+        assert_eq!((b.width, b.height), (700, 760));
+        assert!(b.x >= 0 && b.right() <= 1280, "{b:?}");
+        assert!(b.y >= 0 && b.bottom() <= 760, "{b:?}");
+        // A second monitor to the left (negative x) is measured from its own edges.
+        let left = display("B", rect(-1920, 0, 1920, 1080), 40, 1.0, false);
+        let b = carry(&placed(&big, rect(2560 - 20 - 400, 20, 400, 300)), &left);
+        assert_eq!(b, rect(-20 - 400, 20, 400, 300));
+    }
+
+    #[test]
+    fn each_arrangement_keeps_its_own_place() {
+        let home = [
+            display("L", rect(0, 0, 1920, 1200), 48, 1.5, true),
+            display("E", rect(1920, 0, 2560, 1440), 48, 1.0, false),
+        ];
+        let road = [display("L", rect(0, 0, 1920, 1200), 48, 1.5, true)];
+        let mut entry = WidgetEntry {
+            id: "w1".into(),
+            query: String::new(),
+            label: String::new(),
+            mode: WidgetMode::Desktop,
+            placements: Vec::new(),
+            bounds: Some(rect(5, 5, 10, 10)),
+            opacity: 100,
+        };
+        let at_home = rect(1920 + 2000, 600, 500, 600);
+        entry.remember(placed(&home, at_home));
+        assert!(entry.bounds.is_none());
+        // Never put on the laptop alone: carried from the external screen to the primary.
+        let carried = place(&entry.placements, &road, &layout_key(&road)).unwrap();
+        assert!(carried.x >= 0 && carried.right() <= 1920, "{carried:?}");
+        let on_road = rect(100, 100, 600, 700);
+        entry.remember(placed(&road, on_road));
+        assert_eq!(place(&entry.placements, &road, &layout_key(&road)), Some(on_road));
+        assert_eq!(place(&entry.placements, &home, &layout_key(&home)), Some(at_home));
+        // Placed again at home: still one place per arrangement, the latest first.
+        entry.remember(placed(&home, at_home));
+        assert_eq!(entry.placements.len(), 2);
+        assert_eq!(entry.placements[0].layout, layout_key(&home));
+        for i in 0..20 {
+            let d = [display("X", rect(0, 0, 1000 + i, 800), 0, 1.0, true)];
+            entry.remember(placed(&d, rect(0, 0, 100, 100)));
+        }
+        assert_eq!(entry.placements.len(), MAX_PLACEMENTS);
+    }
+
+    #[test]
+    fn an_arrangement_is_its_screens_not_their_order_or_taskbar() {
+        let a = display("A", rect(0, 0, 1920, 1080), 40, 1.0, true);
+        let b = display("B", rect(1920, 0, 2560, 1440), 40, 1.25, false);
+        let mut b_bar_left = b.clone();
+        b_bar_left.area = rect(1980, 0, 2500, 1440);
+        assert_eq!(layout_key(&[a.clone(), b.clone()]), layout_key(&[b_bar_left, a.clone()]));
+        let mut b_scaled = b.clone();
+        b_scaled.scale = 1.5;
+        assert_ne!(layout_key(&[a.clone(), b]), layout_key(&[a, b_scaled]));
+        assert_eq!(layout_key(&[]), "");
+    }
+
+    #[test]
+    fn an_old_widget_file_still_reads() {
+        let json = r#"{"widgets":[{"id":"w1","query":"db=a&v=b","mode":"top","bounds":{"x":10,"y":20,"width":300,"height":400}}]}"#;
+        let file: WidgetFile = serde_json::from_str(json).unwrap();
+        let w = &file.widgets[0];
+        assert_eq!(w.bounds, Some(rect(10, 20, 300, 400)));
+        assert!(w.placements.is_empty());
+        assert_eq!(w.opacity, 100);
+        let out = serde_json::to_string(&file).unwrap();
+        assert!(!out.contains("\"bounds\""), "{out}");
     }
 }
