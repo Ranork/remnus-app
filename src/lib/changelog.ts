@@ -45,6 +45,31 @@ const FIRST_VISIT_WINDOW_DAYS = 7;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-date-filters-that-move',
+    date: '2026-12-23',
+    category: 'new',
+    title: {
+      en: 'Date filters that move with the day',
+      tr: 'Günle birlikte ilerleyen tarih filtreleri',
+      de: 'Datumsfilter, die mit dem Tag mitgehen',
+      es: 'Filtros de fecha que avanzan con el día',
+      fr: 'Des filtres de date qui avancent avec le jour',
+      hi: 'दिन के साथ आगे बढ़ने वाले तारीख फ़िल्टर',
+      ru: 'Фильтры по дате, которые движутся вместе с днём',
+      zh: '随日期推移的日期筛选',
+    },
+    summary: {
+      en: 'You can now filter a date column by a day counted from today, such as "from 3 days ago", so a table or desktop widget keeps showing what is recent and coming up without you touching it.',
+      tr: 'Artık bir tarih kolonunu “3 gün önceden itibaren” gibi bugüne göre filtreleyebilirsiniz; tablonuz ya da masaüstü widget’ınız siz dokunmadan hep yakın geçmişi ve sıradakileri gösterir.',
+      de: 'Sie können eine Datumsspalte jetzt relativ zu heute filtern, etwa „ab vor 3 Tagen“, sodass eine Tabelle oder ein Desktop-Widget ohne Ihr Zutun immer das Jüngste und das Kommende zeigt.',
+      es: 'Ahora puedes filtrar una columna de fecha a partir de hoy, por ejemplo «desde hace 3 días», para que una tabla o un widget de escritorio muestre siempre lo reciente y lo próximo sin que hagas nada.',
+      fr: 'Vous pouvez désormais filtrer une colonne de date par rapport à aujourd’hui, par exemple « depuis 3 jours », pour qu’un tableau ou un widget de bureau montre toujours le récent et l’à-venir sans que vous y touchiez.',
+      hi: 'अब आप तारीख वाले कॉलम को आज के हिसाब से, जैसे “3 दिन पहले से”, फ़िल्टर कर सकते हैं, ताकि टेबल या डेस्कटॉप विजेट बिना कुछ किए हमेशा हाल का और आने वाला दिखाए।',
+      ru: 'Теперь столбец с датой можно фильтровать относительно сегодняшнего дня, например «начиная с 3 дней назад», и таблица или виджет на рабочем столе сами всегда показывают недавнее и предстоящее.',
+      zh: '现在可以按相对今天的日期筛选日期列，例如“从 3 天前开始”，表格或桌面小组件无需手动调整就会一直显示近期和即将到来的内容。',
+    },
+  },
+  {
     id: '2026-12-17-widgets-stay-put-per-screen',
     date: '2026-12-17',
     category: 'improved',

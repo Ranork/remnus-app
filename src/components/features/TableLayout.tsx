@@ -22,6 +22,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip } from '@/components/ui/tooltip';
 import { MENU_SURFACE, MENU_ICON, MENU_LABEL, MENU_SEPARATOR, menuItem } from './editor/menuStyles';
 import { FilterValueField, useFilterOperators } from './database-sidebar/FiltersSection';
+import { changeOperator, newFilterFor } from '@/lib/dateFilters';
 import { PENDING_ROW_HEIGHT, useProgressiveLimit } from '@/lib/useProgressiveLimit';
 import { useStableActions } from '@/lib/useStableActions';
 
@@ -246,7 +247,7 @@ export default function TableLayout({
   const [activeHeaderMenuColId, setActiveHeaderMenuColId] = useState<string | null>(null);
   const [headerMenuPos, setHeaderMenuPos] = useState<{ x: number; y: number } | null>(null);
 
-  const OPERATORS = useFilterOperators();
+  const operatorsFor = useFilterOperators();
 
   const handleHeaderClick = (e: React.MouseEvent, colId: string) => {
     e.stopPropagation();
@@ -312,7 +313,7 @@ export default function TableLayout({
   };
 
   const handleAddFilter = (colId: string) => {
-    onFiltersChange([...filters, { id: crypto.randomUUID().slice(0, 8), columnId: colId, operator: 'contains', value: '' }]);
+    onFiltersChange([...filters, { id: crypto.randomUUID().slice(0, 8), columnId: colId, ...newFilterFor(schema.find((c) => c.id === colId)?.type) }]);
   };
 
   const handleUpdateFilter = (filterId: string, patch: Partial<ViewFilter>) => {
@@ -700,7 +701,8 @@ export default function TableLayout({
       {activeHeaderMenuColId && headerMenuPos && (() => {
         const activeSort = sorts.find((s) => s.columnId === activeHeaderMenuColId);
         const activeFilter = filters.find((f) => f.columnId === activeHeaderMenuColId);
-        const opDef = activeFilter ? OPERATORS.find((o) => o.value === activeFilter.operator) : undefined;
+        const operators = operatorsFor(schema.find((c) => c.id === activeHeaderMenuColId)?.type, activeFilter?.operator);
+        const opDef = activeFilter ? operators.find((o) => o.value === activeFilter.operator) : undefined;
         const colSchema = schema.find((c) => c.id === activeHeaderMenuColId);
         return (
         <>
@@ -760,8 +762,8 @@ export default function TableLayout({
                 <div className="flex items-center gap-1">
                   <SimpleSelect
                     value={activeFilter.operator}
-                    onValueChange={(v) => handleUpdateFilter(activeFilter.id, { operator: v as FilterOperator })}
-                    options={OPERATORS.map((op) => ({ value: op.value, label: op.label }))}
+                    onValueChange={(v) => handleUpdateFilter(activeFilter.id, changeOperator(activeFilter, v as FilterOperator))}
+                    options={operators.map((op) => ({ value: op.value, label: op.label }))}
                     size="sm"
                     className="min-w-0 flex-1 shrink"
                   />

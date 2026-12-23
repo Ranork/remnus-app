@@ -9,6 +9,7 @@ import DashboardHeader from './DashboardHeader';
 import { DashboardWidthFrame } from './DashboardWidth';
 import DashboardBlockActions from './DashboardBlockActions';
 import DashboardAddBlock from './DashboardAddBlock';
+import DashboardDaySync from './DashboardDaySync';
 import DashboardDatabaseEmbed from './DashboardDatabaseEmbed';
 import AgentSavingsCard from '@/components/features/AgentSavingsCard';
 import {
@@ -77,6 +78,7 @@ export default async function DashboardView({
 
   return (
     <Frame itemId={item.id}>
+      {resolved.relativeToday && <DashboardDaySync renderedDay={resolved.relativeToday} />}
       {!widget && <DashboardHeader
         itemId={item.id}
         workspaceId={item.workspaceId}

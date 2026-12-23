@@ -3,11 +3,14 @@ import { db } from '@/db';
 import { dashboards, databases, workspaceItems, workspaceMembers } from '@/db/schema';
 import { and, eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
 import { getCurrentUserAllowingWorkspaceLock } from '@/lib/auth/session';
 import { assertWorkspaceLockAllows } from '@/lib/auth/workspaceLock';
 import { DASHBOARD_SPEC_VERSION, EMPTY_DASHBOARD_SPEC, validateDashboardSpec } from '@/lib/dashboard/schema';
 import { resolveDashboard, type ResolvedDashboard } from '@/lib/dashboard/data';
+import { TIME_ZONE_COOKIE } from '@/lib/constants/cookies';
+import { todayInTimeZone } from '@/lib/dateFilters';
 import {
   DashboardInputError,
   getHomeDashboardItemId,
@@ -121,8 +124,10 @@ export async function getDashboardByItemId(
 
   await assertWorkspaceAccess(item.workspaceId);
 
+  // Next already URI-decodes cookie values.
+  const today = todayInTimeZone((await cookies()).get(TIME_ZONE_COOKIE)?.value);
   const [resolved, homeId] = await Promise.all([
-    resolveDashboard(item.workspaceId, found.spec ?? EMPTY_DASHBOARD_SPEC),
+    resolveDashboard(item.workspaceId, found.spec ?? EMPTY_DASHBOARD_SPEC, today),
     getHomeDashboardItemId(item.workspaceId),
   ]);
 

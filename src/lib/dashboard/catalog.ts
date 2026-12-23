@@ -181,7 +181,7 @@ export function renderDashboardCatalog(): string {
     '- width is a span of a 4-column grid (phones: full). Default: metric/links quarter, database_embed full, others half.',
     '- source: {databaseId*, filters?}. databaseId: from the workspace map (either id of a database works).',
     '- Column fields (columnId, groupBy, valueColumnId, sort.columnId, showColumns, filters[].columnId) take a column id or name, case-insensitive; the id is stored.',
-    '- filters (≤8, all must match): {columnId*, operator*: equals|not_equals|contains|not_contains|is_empty|is_not_empty, value?}. value is a string; \'["A","B"]\' matches any of them. Select/status values must be exact options (case is fixed for you).',
+    '- filters (≤8, all must match): {columnId*, operator*: equals|not_equals|contains|not_contains|is_empty|is_not_empty, value?}. value is a string; \'["A","B"]\' matches any of them. Select/status values must be exact options (case is fixed for you). Date columns also take on|on_or_after|on_or_before with value "today", "today-3", "today+30" or "YYYY-MM-DD" — relative ones move with the day.',
     '- The write result lists warnings for blocks that will render empty or broken (unknown column, no matching rows). Read them; you cannot see the screen. No `warnings` field = nothing to report.',
     `- icon: an emoji or "lucide:Name" from: ${CURATED_ICON_NAMES.join(', ')}.`,
     '- Home dashboard: each workspace has at most one, pinned above its tree in the sidebar ("home" in the workspace map). create_dashboard({…, home: true}) builds and pins it; update_dashboard({dashboardId, home: true}) pins an existing one. Never a second one — extend it.',

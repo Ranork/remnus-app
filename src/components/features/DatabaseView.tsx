@@ -54,6 +54,8 @@ import { rowDefaults } from '@/lib/utils/rowDefaults';
 // Shared with the dashboard renderer (a server component), so a filter selects
 // the same rows in a view and in a dashboard block. See src/lib/tableFilters.ts.
 import { applyFilters, applySorts } from '@/lib/tableFilters';
+import { dayOf, defaultDayForFilters, isDateColumnType, localToday } from '@/lib/dateFilters';
+import { useToday } from '@/lib/hooks/useToday';
 import { useCanEdit } from '@/components/providers/WorkspaceRoleContext';
 import ViewOnlyBadge from './ViewOnlyBadge';
 
@@ -182,6 +184,14 @@ function getDefaultPropertiesFromFilters(filters: ViewFilter[], schema: any[]): 
     const colSchema = schema.find((c) => c.id === columnId);
     if (!colSchema) continue;
 
+    if (isDateColumnType(colSchema.type)) {
+      const day = defaultDayForFilters(colFilters, localToday());
+      if (day) {
+        props[columnId] = day;
+        continue;
+      }
+    }
+
     // Find the best filter to use for default value
     // Prioritize 'equals', then 'contains'
     const equalsFilter = colFilters.find((f) => f.operator === 'equals');
@@ -227,8 +237,9 @@ function getDefaultPropertiesFromFilters(filters: ViewFilter[], schema: any[]): 
       if (!isNaN(num)) {
         props[columnId] = num;
       }
-    } else if (colSchema.type === 'date' || colSchema.type === 'datetime') {
-      props[columnId] = targetValues[0];
+    } else if (isDateColumnType(colSchema.type)) {
+      // A text filter such as "contains 2026-12" is not a date a row could hold.
+      if (dayOf(targetValues[0])) props[columnId] = targetValues[0];
     } else {
       // text or other types
       props[columnId] = targetValues[0];
@@ -503,18 +514,46 @@ export default function DatabaseView({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<'properties' | 'layout'>('layout');
 
-  const saveTimer = useRef<any>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The views as the server last sent them, and the saves made here that have not come back yet.
+  const serverViews = useRef(JSON.stringify(database.views ?? null));
+  const ownViewSaves = useRef<string[]>([]);
 
   const persistViews = useCallback(
     (next: DatabaseView[]) => {
       if (!canEdit) return;
-      clearTimeout(saveTimer.current);
+      if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => {
-        updateDatabaseViews(database.id, next);
+        saveTimer.current = null;
+        const sent = JSON.stringify(next);
+        ownViewSaves.current.push(sent);
+        updateDatabaseViews(database.id, next).catch((err) => {
+          console.error('[Remnus] saving the views failed:', err);
+          ownViewSaves.current = ownViewSaves.current.filter((s) => s !== sent);
+        });
       }, 400);
     },
     [database.id, canEdit]
   );
+
+  // A view changed somewhere else — its filter set in the main window while this is a
+  // desktop widget, another tab, a teammate — arrives in `database.views` on the next
+  // refresh; the state above read it only once. Adopt it, except when it is nothing new:
+  // the value already seen, or an earlier save of this window coming back after a later one.
+  // An edit still waiting to be saved wins.
+  useEffect(() => {
+    const incoming = database.views as DatabaseView[] | null | undefined;
+    if (!Array.isArray(incoming) || incoming.length === 0) return;
+    const json = JSON.stringify(incoming);
+    if (json === serverViews.current || saveTimer.current) return;
+    serverViews.current = json;
+    const own = ownViewSaves.current.indexOf(json);
+    if (own !== -1) {
+      ownViewSaves.current = ownViewSaves.current.slice(own + 1);
+      if (ownViewSaves.current.length > 0) return;
+    }
+    setViews((prev) => (JSON.stringify(prev) === json ? prev : incoming));
+  }, [database.views]);
 
   const mutateViews = useCallback(
     (fn: (vs: DatabaseView[]) => DatabaseView[]) => {
@@ -560,9 +599,11 @@ export default function DatabaseView({
     [mutateViews, activeView.id]
   );
 
+  // Relative date filters ("from 3 days ago") move on when the day does.
+  const today = useToday();
   const processedPages = useMemo(
-    () => applySorts(applyFilters(localPages, config.filters), config.sorts),
-    [localPages, config.filters, config.sorts]
+    () => applySorts(applyFilters(localPages, config.filters, today), config.sorts),
+    [localPages, config.filters, config.sorts, today]
   );
 
   // Fetch page content when peeking a page
@@ -697,7 +738,9 @@ export default function DatabaseView({
     const dateColId = calendarConfig
       ? calendarConfig.dateCol
       : schema.find((c: any) => c.type === 'date' || c.type === 'datetime')?.id;
-    const initialProperties = dateColId ? { [dateColId]: formatYYYYMMDD(new Date()) } : undefined;
+    // A date filter on that column already picks a day the view shows.
+    const filterDay = defaultDayForFilters((config.filters ?? []).filter((f) => f.columnId === dateColId), localToday());
+    const initialProperties = dateColId ? { [dateColId]: filterDay ?? formatYYYYMMDD(new Date()) } : undefined;
     handleAddRow(initialProperties, { openAfterCreate: true });
   };
 

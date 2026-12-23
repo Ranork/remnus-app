@@ -2,6 +2,7 @@ import { db } from '@/db';
 import { agentActivity, agentTokens, databases, dashboards, oauthAccessTokens, pages, workspaceItems, workspaces } from '@/db/schema';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { DatabaseView } from '@/lib/types/views';
+import { isRelativeDateFilter, todayInTimeZone } from '@/lib/dateFilters';
 import { applyFilters, applySorts, type FilterSpec, type SortSpec } from '@/lib/tableFilters';
 import { activityAtOrAfter, auditVisibleSince } from '@/lib/services/auditRetention';
 import { getAgentMetrics, type AgentMetrics } from '@/lib/services/agentMetrics';
@@ -129,6 +130,8 @@ export type ResolvedDashboard = {
   blocks: ResolvedBlock[];
   /** Set when the whole spec was unreadable; `blocks` is then empty. */
   fatal?: string;
+  /** The day (`YYYY-MM-DD`) relative date filters were counted from; absent when none was used. */
+  relativeToday?: string;
 };
 
 // -- helpers ------------------------------------------------------------------
@@ -179,7 +182,12 @@ function groupValues(raw: unknown): string[] {
 
 // -- resolution ---------------------------------------------------------------
 
-export async function resolveDashboard(workspaceId: string, rawSpec: unknown): Promise<ResolvedDashboard> {
+/** `today` is the reader's day (relative date filters count from it); UTC when unknown. */
+export async function resolveDashboard(
+  workspaceId: string,
+  rawSpec: unknown,
+  today: string = todayInTimeZone(null),
+): Promise<ResolvedDashboard> {
   const parsed = parseDashboardSpec(rawSpec);
   if (parsed.fatal) return { blocks: [], fatal: parsed.fatal };
 
@@ -318,6 +326,13 @@ export async function resolveDashboard(workspaceId: string, rawSpec: unknown): P
     else rowsByDb.set(row.databaseId, [shaped]);
   }
 
+  // Every block filters through here, so the page knows whether its rows depend on the day.
+  let usesToday = false;
+  const filterRows = (all: DashboardRowLike[], filters: FilterSpec[]) => {
+    if (filters.some(isRelativeDateFilter)) usesToday = true;
+    return applyFilters(all, filters, today);
+  };
+
   const linkTargets = new Map<
     string,
     { title: string; type: 'page' | 'database' | 'dashboard'; icon: string | null; iconColor: string | null; databaseId: string | null }
@@ -393,7 +408,7 @@ export async function resolveDashboard(workspaceId: string, rawSpec: unknown): P
           return { kind: 'unavailable', block, reason: 'column_missing' };
         }
         const all = rowsByDb.get(database.id) ?? [];
-        const rows = applyFilters(all, block.source.filters ?? []);
+        const rows = filterRows(all, block.source.filters ?? []);
         const value = aggregate(rows, block.aggregate, block.columnId);
 
         let trend: TrendResult | null = null;
@@ -413,7 +428,7 @@ export async function resolveDashboard(workspaceId: string, rawSpec: unknown): P
           return { kind: 'unavailable', block, reason: 'column_missing' };
         }
         const all = rowsByDb.get(database.id) ?? [];
-        const rows = applyFilters(all, block.source.filters ?? []);
+        const rows = filterRows(all, block.source.filters ?? []);
         const points = buildChartPoints(rows, block, database.schema);
         return { kind: 'chart', block, points, total: points.reduce((s, p) => s + p.value, 0) };
       }
@@ -422,7 +437,7 @@ export async function resolveDashboard(workspaceId: string, rawSpec: unknown): P
         const database = dbById.get(block.source.databaseId);
         if (!database) return { kind: 'unavailable', block, reason: 'database_missing' };
         const all = rowsByDb.get(database.id) ?? [];
-        let rows = applyFilters(all, block.source.filters ?? []);
+        let rows = filterRows(all, block.source.filters ?? []);
         const total = rows.length;
         if (block.sort) rows = applySorts(rows, [block.sort]);
         const columns = (block.showColumns ?? [])
@@ -442,7 +457,7 @@ export async function resolveDashboard(workspaceId: string, rawSpec: unknown): P
         // DatabaseView union also covers calendars — read the two fields every
         // variant shares rather than narrowing the whole config.
         const config = view.config as { filters?: FilterSpec[]; sorts?: SortSpec[] };
-        let rows = applyFilters(all, config.filters ?? []);
+        let rows = filterRows(all, config.filters ?? []);
         rows = applySorts(rows, config.sorts ?? []);
         const truncated = Math.max(rows.length - block.limit, 0);
         return { kind: 'database_embed', block, database, view, rows: rows.slice(0, block.limit), truncated };
@@ -450,7 +465,7 @@ export async function resolveDashboard(workspaceId: string, rawSpec: unknown): P
     }
   });
 
-  return { blocks };
+  return { blocks, ...(usesToday ? { relativeToday: today } : {}) };
 }
 
 /** A dashboard embed shows a saved view as-is; only table and kanban are supported. */

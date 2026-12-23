@@ -36,8 +36,12 @@ export type DashboardWidth = z.infer<typeof dashboardWidthSchema>;
  *  filter written for a view behaves identically inside a dashboard block. */
 export const dashboardFilterSchema = z.strictObject({
   columnId: z.string().min(1),
-  operator: z.enum(['equals', 'not_equals', 'contains', 'not_contains', 'is_empty', 'is_not_empty']),
-  /** Omitted for is_empty / is_not_empty. A JSON array string matches any of its values. */
+  operator: z.enum([
+    'equals', 'not_equals', 'contains', 'not_contains', 'is_empty', 'is_not_empty',
+    'on', 'on_or_after', 'on_or_before',
+  ]),
+  /** Omitted for is_empty / is_not_empty. A JSON array string matches any of its values.
+   *  on / on_or_after / on_or_before: `today`, `today-3`, `today+30` or `YYYY-MM-DD`. */
   value: z.string().optional(),
 });
 export type DashboardFilter = z.infer<typeof dashboardFilterSchema>;

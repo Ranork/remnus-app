@@ -29,6 +29,7 @@
     "test:starter": "npx tsx src/scripts/test-starter-content.ts",
     "test:i18n-client": "npx tsx src/scripts/test-i18n-client.ts",
     "test:widget-target": "npx tsx src/scripts/test-widget-target.ts",
+    "test:date-filters": "npx tsx src/scripts/test-date-filters.ts",
     "test:cli": "node cli/test/files.test.mjs",
     "bench:context": "npx tsx src/scripts/benchmark-context-pack.ts",
     "bench:graph": "npx tsx src/scripts/bench-graph.ts",

@@ -1,3 +1,4 @@
+import { isDateFilterOperator, localToday, matchesDateFilter, resolveDateFilterDay } from '@/lib/dateFilters';
 import type { ViewFilter, ViewSort } from '@/lib/types/views';
 
 /**
@@ -16,7 +17,8 @@ export type SortSpec = Pick<ViewSort, 'columnId' | 'direction'>;
 
 type RowLike = { properties: Record<string, unknown> };
 
-export function applyFilters<T extends RowLike>(rows: T[], filters: FilterSpec[]): T[] {
+/** `today` (`YYYY-MM-DD`) is what relative date filters count from; default: this machine's day. */
+export function applyFilters<T extends RowLike>(rows: T[], filters: FilterSpec[], today: string = localToday()): T[] {
   if (!filters.length) return rows;
   return rows.filter((page) =>
     filters.every((f) => {
@@ -28,6 +30,12 @@ export function applyFilters<T extends RowLike>(rows: T[], filters: FilterSpec[]
       }
       if (f.operator === 'is_not_empty') {
         return !!raw && str !== '' && (!Array.isArray(raw) || raw.length > 0);
+      }
+
+      if (isDateFilterOperator(f.operator)) {
+        const day = resolveDateFilterDay(f.value, today);
+        // Nothing to compare against yet: not applied, like every other filter below.
+        return !day || matchesDateFilter(raw, f.operator, day);
       }
 
       let targetValues: string[] = [];

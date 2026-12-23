@@ -4,7 +4,12 @@ export type FilterOperator =
   | 'contains'
   | 'not_contains'
   | 'is_empty'
-  | 'is_not_empty';
+  | 'is_not_empty'
+  // Date and datetime columns only; the value is `today`, `today-3`, `today+30` or
+  // `YYYY-MM-DD` (src/lib/dateFilters.ts).
+  | 'on'
+  | 'on_or_after'
+  | 'on_or_before';
 
 export interface ViewFilter {
   id: string;

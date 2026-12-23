@@ -44,6 +44,7 @@ import {
   type DashboardBlockType,
 } from '@/lib/dashboard/schema';
 import { resolveDashboard, type ResolvedBlock } from '@/lib/dashboard/data';
+import { isDateFilterOperator, parseDateFilterValue } from '@/lib/dateFilters';
 
 /** A refused write. The message is written for the agent (or human) who has to fix it. */
 export class DashboardInputError extends Error {}
@@ -294,6 +295,14 @@ function normalizeBlock(block: RawBlock, at: string, dbs: Map<string, DbInfo>, w
     const needsValue = f.operator !== 'is_empty' && f.operator !== 'is_not_empty';
     if (needsValue && (typeof f.value !== 'string' || f.value === '')) {
       warnings.push(`${at} source.filters.${i}: "${f.operator}" without a value matches no rows`);
+      return;
+    }
+    if (isDateFilterOperator(String(f.operator))) {
+      if (!DATE_TYPES.has(col.type)) {
+        warnings.push(`${at} source.filters.${i}: "${f.operator}" compares dates, but "${col.name}" is a ${col.type} column`);
+      } else if (!parseDateFilterValue(String(f.value))) {
+        warnings.push(`${at} source.filters.${i}: "${String(f.value)}" is not a date value, so the filter is not applied — use "today", "today-3", "today+30" or "YYYY-MM-DD"`);
+      }
       return;
     }
     // Select matching is exact; fix the case, report a value that is no option at all.

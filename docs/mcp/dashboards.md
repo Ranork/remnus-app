@@ -176,6 +176,11 @@ and are evaluated by the same code, so a filter selects the same rows in a view
 and in a dashboard block. `value` is a string; `'["A","B"]'` matches any of the
 listed values.
 
+Date columns also take `on`, `on_or_after` and `on_or_before`. Their `value` is
+`today`, `today-3`, `today+30` or a fixed `YYYY-MM-DD`; the relative ones are
+worked out again each day, in the reader's time zone. A date range counts for
+every day it covers, so something still running is not past.
+
 ### Layout
 
 `width` is `quarter`, `half` or `full` on a four-column desktop grid; on a phone

@@ -17,6 +17,10 @@ import {
 } from '@/lib/actions/dashboard';
 // Type-only: the schema module is zod, and the form needs none of it at runtime.
 import type { DashboardBlockType } from '@/lib/dashboard/schema';
+import type { FilterOperator } from '@/lib/types/views';
+import { changeOperator, isDateColumnType, isDateFilterOperator, newFilterFor } from '@/lib/dateFilters';
+import { useFilterOperators } from '@/components/features/database-sidebar/FiltersSection';
+import DateFilterValueField from '@/components/features/database-sidebar/DateFilterValueField';
 
 /**
  * The human's block builder: add a block, or change the settings of one an
@@ -33,16 +37,6 @@ type Draft = Record<string, any>;
 type Filter = { columnId: string; operator: string; value?: string };
 
 const BLOCK_TYPES: DashboardBlockType[] = ['metric', 'chart', 'database_embed', 'list', 'text', 'links', 'activity', 'project', 'savings'];
-/** Filter operators, labelled with the database view's own wording (`Database` namespace). */
-const OPERATOR_LABELS = {
-  equals: 'operatorIs',
-  not_equals: 'operatorIsNot',
-  contains: 'operatorContains',
-  not_contains: 'operatorDoesNotContain',
-  is_empty: 'operatorIsEmpty',
-  is_not_empty: 'operatorIsNotEmpty',
-} as const;
-const OPERATORS = Object.keys(OPERATOR_LABELS) as (keyof typeof OPERATOR_LABELS)[];
 const SELECT_TYPES = new Set(['select', 'multi_select', 'status']);
 const DATE_TYPES = new Set(['date', 'datetime']);
 const SOURCE_TYPES = new Set<DashboardBlockType>(['metric', 'chart', 'list']);
@@ -544,6 +538,9 @@ function FiltersEditor({
 }) {
   const t = useTranslations('Dashboard');
   const tDb = useTranslations('Database');
+  // The database view's own operators and wording, by column type.
+  const operatorsFor = useFilterOperators();
+  const typeOf = (columnId: string) => database.columns.find((c) => c.id === columnId)?.type;
   const update = (i: number, patch: Partial<Filter>) => onChange(filters.map((f, k) => (k === i ? { ...f, ...patch } : f)));
 
   return (
@@ -558,17 +555,26 @@ function FiltersEditor({
               <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-2 gap-y-1">
                 <Sel
                   value={filter.columnId}
-                  onChange={(columnId) => update(i, { columnId, value: '' })}
+                  onChange={(columnId) =>
+                    update(i, {
+                      columnId,
+                      ...(isDateColumnType(typeOf(columnId))
+                        ? newFilterFor(typeOf(columnId))
+                        : { value: '', ...(isDateFilterOperator(filter.operator) ? { operator: 'equals' } : {}) }),
+                    })
+                  }
                   options={[{ value: '', label: t('editor.chooseColumn') }, ...database.columns.map((c) => ({ value: c.id, label: c.name }))]}
                 />
                 <Sel
                   value={filter.operator}
-                  onChange={(operator) => update(i, { operator })}
-                  options={OPERATORS.map((op) => ({ value: op, label: tDb(OPERATOR_LABELS[op]) }))}
+                  onChange={(operator) => update(i, changeOperator(filter, operator as FilterOperator))}
+                  options={operatorsFor(column?.type, filter.operator).map((op) => ({ value: op.value, label: op.label }))}
                 />
                 {needsValue && (
                   <div className="col-span-2">
-                    {pickOption ? (
+                    {isDateFilterOperator(filter.operator) ? (
+                      <DateFilterValueField value={filter.value ?? ''} onChange={(v) => update(i, { value: v })} />
+                    ) : pickOption ? (
                       <Sel
                         value={filter.value ?? ''}
                         onChange={(v) => update(i, { value: v })}
