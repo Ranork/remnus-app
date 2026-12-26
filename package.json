@@ -25,6 +25,7 @@
     "test:oauth-refresh": "npx tsx src/scripts/test-oauth-refresh.ts",
     "test:row-selection": "npx tsx src/scripts/test-row-selection.ts",
     "test:trash-links": "npx tsx src/scripts/test-trash-links.ts",
+    "test:busy-retry": "npx tsx src/scripts/test-busy-retry.ts",
     "test:code-paths": "npx tsx src/scripts/test-code-paths.ts",
     "test:starter": "npx tsx src/scripts/test-starter-content.ts",
     "test:i18n-client": "npx tsx src/scripts/test-i18n-client.ts",

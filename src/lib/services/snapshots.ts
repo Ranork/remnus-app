@@ -11,7 +11,9 @@
  * See migration 0047 and `.ai/FEATURE_BULK_AND_TRASH.md`.
  */
 import crypto from 'crypto';
+import type { BatchItem } from 'drizzle-orm/batch';
 import { db } from '@/db';
+import { isBusyError } from '@/db/busyRetry';
 import { pageSnapshots, workspaceItems, standalonePages, databases, dashboards, pages } from '@/db/schema';
 import { eq, and, or, lt, desc, asc, inArray, sql } from 'drizzle-orm';
 import { purgeReferencesTo, removePageLinksFor, syncPageLinks } from './pageLinks';
@@ -116,7 +118,38 @@ type ContentUpdateInput = {
 // failure must never block the actual content save.
 export async function maybeSnapshotContentUpdate(input: ContentUpdateInput): Promise<void> {
   try {
-    if (input.newContent === input.priorContent) return; // autosave tick with no real change
+    const version = await contentVersionWrites(input);
+    if (version.length > 0) await db.batch(version as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]);
+  } catch {
+    // Swallow — see doc comment above.
+  }
+}
+
+/**
+ * Saves `writes` together with the version they supersede (`contentVersionWrites`), as one
+ * transaction. They must not go out as two requests side by side: SQLite has one writer, so
+ * the two compete for the lock, and when the version won, the page write came back
+ * `SQLITE_BUSY` — an edit lost, with a version recorded for a change that never happened.
+ */
+export async function saveWithVersion(version: BatchItem<'sqlite'>[], writes: BatchItem<'sqlite'>[]): Promise<void> {
+  if (writes.length === 0) return;
+  const save = writes as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]];
+  if (version.length === 0) {
+    await db.batch(save);
+    return;
+  }
+  try {
+    await db.batch([...version, ...save] as unknown as typeof save);
+  } catch (err) {
+    if (isBusyError(err)) throw err; // already waited its time; the version is not the cause
+    await db.batch(save); // versioning is best-effort: a version that can't be written never blocks the save
+  }
+}
+
+/** The statements that record `input.priorContent` as a version, or none when no version is due. Never throws. */
+export async function contentVersionWrites(input: ContentUpdateInput): Promise<BatchItem<'sqlite'>[]> {
+  try {
+    if (input.newContent === input.priorContent) return []; // autosave tick with no real change
 
     // Only the debounce gate needs the last version; an agent write (never debounced)
     // skips the read (V2 R9).
@@ -136,7 +169,7 @@ export async function maybeSnapshotContentUpdate(input: ContentUpdateInput): Pro
         const gapMs = Date.now() - lastSnap.createdAt.getTime();
         const lastLen = (lastSnap.content ?? '').length;
         const sizeChangeRatio = lastLen > 0 ? Math.abs(input.newContent.length - lastLen) / lastLen : 1;
-        if (gapMs <= VERSION_GAP_MS && sizeChangeRatio <= VERSION_SIZE_THRESHOLD) return; // still the same "session"
+        if (gapMs <= VERSION_GAP_MS && sizeChangeRatio <= VERSION_SIZE_THRESHOLD) return []; // still the same "session"
       }
     }
     // Not debounced (agent/MCP/restore), or debounced with no prior snapshot
@@ -144,14 +177,14 @@ export async function maybeSnapshotContentUpdate(input: ContentUpdateInput): Pro
     // tripped: snapshot the content about to be lost.
 
     const contentHash = crypto.createHash('sha256').update(input.priorContent).digest('hex');
-    // The new version and the per-page cap in one batch (one round trip): the cap is
+    // The new version and the per-page cap, for one batch (one round trip): the cap is
     // enforced at write time since a page can accumulate versions indefinitely over
     // months (unlike a delete snapshot, which is naturally one-shot per item). The
     // delete keeps the newest MAX_VERSIONS_PER_PAGE, the one just inserted included.
     const sameVersions = sql`${pageSnapshots.workspaceId} = ${input.workspaceId}
       and ${pageSnapshots.originalId} = ${input.originalId}
       and ${pageSnapshots.reason} = 'update'`;
-    await db.batch([db.insert(pageSnapshots).values({
+    return [db.insert(pageSnapshots).values({
       workspaceId: input.workspaceId,
       reason: 'update',
       originalId: input.originalId,
@@ -168,9 +201,9 @@ export async function maybeSnapshotContentUpdate(input: ContentUpdateInput): Pro
     }), db.run(sql`delete from ${pageSnapshots} where ${pageSnapshots.id} in (
       select ${pageSnapshots.id} from ${pageSnapshots} where ${sameVersions}
       order by ${pageSnapshots.createdAt} desc, rowid desc limit -1 offset ${MAX_VERSIONS_PER_PAGE}
-    )`)]);
+    )`)];
   } catch {
-    // Swallow — see doc comment above.
+    return []; // best-effort — see the comment above
   }
 }
 

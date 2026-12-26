@@ -1,11 +1,16 @@
 import { drizzle } from 'drizzle-orm/libsql';
 import { createClient } from '@libsql/client';
 import * as schema from './schema';
+import { retryWhenBusy } from './busyRetry';
 
 const client = createClient({
   url: process.env.DATABASE_URL || 'file:local.db',
   authToken: process.env.DATABASE_AUTH_TOKEN,
 });
+
+// Turso only. A local file has one connection writing in turn, and its driver must not be
+// retried: after a refused write, the connection's next write keeps the lock.
+if (process.env.DATABASE_URL && !process.env.DATABASE_URL.startsWith('file:')) retryWhenBusy(client);
 
 // Apply performance PRAGMAs once at module load (local SQLite only)
 if (!process.env.DATABASE_URL || process.env.DATABASE_URL.startsWith('file:')) {

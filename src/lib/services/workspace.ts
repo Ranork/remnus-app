@@ -28,7 +28,7 @@ import { eq, ne, and, or, asc, desc, gte, lte, sql, inArray, isNull } from 'driz
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { syncPageLinks, syncPageLinksBulk, removeOutgoingPageLinks } from './pageLinks';
-import { snapshotBeforeDelete, maybeSnapshotContentUpdate, type SnapshotActor } from './snapshots';
+import { snapshotBeforeDelete, contentVersionWrites, saveWithVersion, type SnapshotActor } from './snapshots';
 import { recordGeneratedKnowledgeBulk, type KnowledgeMetadataInput } from './knowledge';
 import { activityAtOrAfter, auditVisibleSince } from './auditRetention';
 import { chunkRows } from './sqlChunk';
@@ -2752,22 +2752,19 @@ export async function updatePageById(
       writes.push(db.update(standalonePages).set({ content: patch.content!, updatedAt: now }).where(eq(standalonePages.itemId, itemId)));
     }
 
-    await Promise.all([
-      // The version keeps the body as it was read above, so it need not be written
-      // before the new body: both go out at once.
-      writesBody && actor
-        ? maybeSnapshotContentUpdate({
-            workspaceId, originalId: itemId, itemType: 'page', title: item.title,
-            priorContent, newContent: patch.content!,
-            // Human callers here (the write-share editor, `sharing.ts`) still
-            // autosave continuously like the owner's own editor, so they get
-            // the same session+size gate. Agent callers (MCP) never debounce
-            // — every real content change is a discrete deliberate action.
-            changedBy: actor, debounced: actor.kind === 'human',
-          })
-        : null,
-      writes.length > 0 ? db.batch(writes as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]) : null,
-    ]);
+    // The version keeps the body as it was read above; it goes in the same batch.
+    const version = writesBody && actor
+      ? await contentVersionWrites({
+          workspaceId, originalId: itemId, itemType: 'page', title: item.title,
+          priorContent, newContent: patch.content!,
+          // Human callers here (the write-share editor, `sharing.ts`) still
+          // autosave continuously like the owner's own editor, so they get
+          // the same session+size gate. Agent callers (MCP) never debounce
+          // — every real content change is a discrete deliberate action.
+          changedBy: actor, debounced: actor.kind === 'human',
+        })
+      : [];
+    await saveWithVersion(version, writes);
     if (writesBody) await syncPageLinks(workspaceId, itemId, 'page', patch.content!);
     return { updated: true, itemType: item.type as 'page' | 'database' };
   }
@@ -2800,17 +2797,15 @@ export async function updatePageById(
     updateData.agentTokenId = agentCtx.tokenId;
   }
 
-  await Promise.all([
-    // Same human-vs-agent debounce split as the workspace-item branch above.
-    patch.content !== undefined && actor
-      ? maybeSnapshotContentUpdate({
-          workspaceId, originalId: itemId, itemType: 'database_row', title: row.title,
-          priorContent: row.content ?? '', newContent: patch.content,
-          changedBy: actor, debounced: actor.kind === 'human',
-        })
-      : null,
-    db.update(pages).set(updateData).where(eq(pages.id, itemId)),
-  ]);
+  // Same human-vs-agent debounce split as the workspace-item branch above.
+  const version = patch.content !== undefined && actor
+    ? await contentVersionWrites({
+        workspaceId, originalId: itemId, itemType: 'database_row', title: row.title,
+        priorContent: row.content ?? '', newContent: patch.content,
+        changedBy: actor, debounced: actor.kind === 'human',
+      })
+    : [];
+  await saveWithVersion(version, [db.update(pages).set(updateData).where(eq(pages.id, itemId))]);
   if (patch.content !== undefined) await syncPageLinks(workspaceId, itemId, 'database_row', patch.content);
   return { updated: true, itemType: 'database_row' as const };
 }

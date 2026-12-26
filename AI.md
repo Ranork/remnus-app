@@ -186,6 +186,7 @@ npm run mcpb:build
 
 - Next.js 16 eğitim verisinden farklı olabilir; local Next docs okunmadan API/route convention varsayma.
 - SQLite `DEFAULT CURRENT_TIMESTAMP`, timestamp-mode Drizzle kolonlarına TEXT yazar; legacy satırlarda `Invalid Date` ve aggregate type-order sorunları vardır.
+- SQLite tek yazar kabul eder ve Turso ikinci yazmayı her zaman sıraya almaz: aynı işlemin iki yazmasını `Promise.all` ile yan yana gönderme (biri `SQLITE_BUSY` ile düşer), tek `db.batch` yap. Turso istemcisi kilidi 5 sn'ye kadar bekler (`src/db/busyRetry.ts`). Ayrıntı: `AGENTS.md` → **MCP write path**.
 - Birçok yeni migration `_journal.json` dışında manuel apply scripti kullanır. Düz `npx tsx` komutu production Turso'yu hedefleyebilir; hedefi açıkça doğrula.
 - ESM import hoisting nedeniyle `dotenv.config()` DB importundan sonra çalışamaz; DB scriptlerinde ilk import olarak `dotenv/config` kullan.
 - PWA asset'leri ve bazı public endpoint'ler cookie olmadan çağrılır; matcher/auth whitelist eşleşmezse login redirect'i özelliği kırar.

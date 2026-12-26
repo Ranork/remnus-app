@@ -45,6 +45,31 @@ const FIRST_VISIT_WINDOW_DAYS = 7;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-agent-edits-land',
+    date: '2026-12-26',
+    category: 'fixed',
+    title: {
+      en: 'Your agent’s edits are saved the first time',
+      tr: 'Ajanınızın düzenlemeleri ilk seferde kaydediliyor',
+      de: 'Änderungen Ihres Agenten werden beim ersten Mal gespeichert',
+      es: 'Los cambios de tu agente se guardan a la primera',
+      fr: 'Les modifications de votre agent sont enregistrées du premier coup',
+      hi: 'आपके एजेंट के बदलाव पहली बार में ही सहेजे जाते हैं',
+      ru: 'Правки вашего агента сохраняются с первого раза',
+      zh: '智能体的编辑一次就能保存成功',
+    },
+    summary: {
+      en: 'When an AI agent changes the text of a page, the edit no longer fails now and then with a “database is locked” message.',
+      tr: 'Bir yapay zekâ ajanı bir sayfanın metnini değiştirdiğinde düzenleme artık ara sıra “database is locked” mesajıyla başarısız olmuyor.',
+      de: 'Wenn ein KI-Agent den Text einer Seite ändert, schlägt die Änderung nicht mehr gelegentlich mit der Meldung „database is locked“ fehl.',
+      es: 'Cuando un agente de IA cambia el texto de una página, la edición ya no falla de vez en cuando con el mensaje «database is locked».',
+      fr: 'Quand un agent IA modifie le texte d’une page, la modification n’échoue plus de temps en temps avec le message « database is locked ».',
+      hi: 'जब कोई AI एजेंट किसी पेज का टेक्स्ट बदलता है, तो बदलाव अब कभी-कभी “database is locked” संदेश के साथ विफल नहीं होता।',
+      ru: 'Когда ИИ-агент меняет текст страницы, правка больше не срывается время от времени с сообщением «database is locked».',
+      zh: 'AI 智能体修改页面正文时，不会再偶尔因“database is locked”提示而保存失败。',
+    },
+  },
+  {
     id: '2026-12-23-date-filters-that-move',
     date: '2026-12-23',
     category: 'new',
