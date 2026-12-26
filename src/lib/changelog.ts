@@ -45,6 +45,31 @@ const FIRST_VISIT_WINDOW_DAYS = 7;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-reconnects-by-itself',
+    date: '2026-12-26',
+    category: 'improved',
+    title: {
+      en: 'A dropped connection no longer stops you',
+      tr: 'Bağlantı kopması artık sizi durdurmuyor',
+      de: 'Eine unterbrochene Verbindung hält Sie nicht mehr auf',
+      es: 'Un corte de conexión ya no te detiene',
+      fr: 'Une coupure de connexion ne vous arrête plus',
+      hi: 'कनेक्शन टूटने पर अब आपका काम नहीं रुकता',
+      ru: 'Обрыв соединения больше вас не останавливает',
+      zh: '连接中断不再打断你的工作',
+    },
+    summary: {
+      en: 'When your internet drops while a page is opening, Remnus now reconnects and brings the page back by itself instead of showing an error screen that you had to refresh.',
+      tr: 'Bir sayfa açılırken internetiniz koparsa Remnus artık yenilemeniz gereken bir hata ekranı göstermek yerine yeniden bağlanıp sayfayı kendiliğinden geri getiriyor.',
+      de: 'Wenn Ihre Internetverbindung beim Öffnen einer Seite abbricht, verbindet sich Remnus jetzt neu und holt die Seite von selbst zurück, statt einen Fehlerbildschirm zu zeigen, den Sie neu laden mussten.',
+      es: 'Si se corta tu conexión mientras se abre una página, Remnus ahora se reconecta y recupera la página solo, en lugar de mostrar una pantalla de error que tenías que recargar.',
+      fr: 'Si votre connexion est coupée pendant l’ouverture d’une page, Remnus se reconnecte et rétablit la page tout seul, au lieu d’afficher un écran d’erreur que vous deviez recharger.',
+      hi: 'पेज खुलते समय इंटरनेट टूट जाए तो Remnus अब ऐसी त्रुटि स्क्रीन दिखाने के बजाय, जिसे आपको रीफ़्रेश करना पड़ता था, खुद फिर से कनेक्ट होकर पेज वापस ले आता है।',
+      ru: 'Если интернет пропадает во время открытия страницы, Remnus теперь сам восстанавливает соединение и возвращает страницу, а не показывает экран ошибки, который приходилось обновлять.',
+      zh: '打开页面时如果网络中断，Remnus 现在会自动重新连接并恢复页面，而不是显示需要你手动刷新的错误页面。',
+    },
+  },
+  {
     id: '2026-12-26-agent-edits-land',
     date: '2026-12-26',
     category: 'fixed',

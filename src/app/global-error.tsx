@@ -12,10 +12,8 @@ import { reportClientError } from '@/lib/reportClientError';
  */
 export default function GlobalError({
   error,
-  reset,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
 }) {
   useEffect(() => {
     reportClientError(error, { boundary: 'global' });
@@ -45,7 +43,7 @@ export default function GlobalError({
           The app ran into an unexpected error. Try reloading the page.
         </p>
         <button
-          onClick={() => reset()}
+          onClick={() => window.location.reload()}
           style={{
             marginTop: '1.5rem',
             border: 'none',
