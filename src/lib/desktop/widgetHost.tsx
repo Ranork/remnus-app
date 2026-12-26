@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext } from 'react';
 import { useRouter } from 'next/navigation';
 import { openInMainWindow } from './widgets';
+import type { WidgetDays } from './widgetTarget';
 
 // Content rendered inside a desktop widget window (`/widget/<id>`) is the app's own —
 // DatabaseView, the page editor — so it navigates like the app does: `router.push` to a
@@ -10,9 +11,19 @@ import { openInMainWindow } from './widgets';
 // such a page opens in the main window instead and the widget keeps showing what it shows.
 
 const InWidgetContext = createContext(false);
+const WidgetDaysContext = createContext<WidgetDays | undefined>(undefined);
 
-export function WidgetHost({ children }: { children: React.ReactNode }) {
-  return <InWidgetContext.Provider value>{children}</InWidgetContext.Provider>;
+export function WidgetHost({ days, children }: { days?: WidgetDays; children: React.ReactNode }) {
+  return (
+    <InWidgetContext.Provider value>
+      <WidgetDaysContext.Provider value={days}>{children}</WidgetDaysContext.Provider>
+    </InWidgetContext.Provider>
+  );
+}
+
+/** A widget's calendar as one row of this many days from today; undefined: the view's own layout. */
+export function useWidgetDays(): WidgetDays | undefined {
+  return useContext(WidgetDaysContext);
 }
 
 /** True inside a desktop widget's content: lay out compactly, leave app chrome out. */

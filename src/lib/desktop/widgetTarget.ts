@@ -6,9 +6,14 @@
 // path: the page builds every path itself.
 
 export type WidgetTarget =
-  | { kind: 'db'; id: string; viewId: string | null }
+  /** `days`: a calendar view as one row of that many days from today, instead of its own layout. */
+  | { kind: 'db'; id: string; viewId: string | null; days?: WidgetDays }
   | { kind: 'page'; id: string }
   | { kind: 'dashboard'; id: string };
+
+/** The one-row calendar's length: a week, today first. */
+export const WIDGET_WEEK_DAYS = 7;
+export type WidgetDays = typeof WIDGET_WEEK_DAYS;
 
 /** Ids of workspace items, databases, views and widgets: the shell's character set. */
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -28,7 +33,10 @@ function single(params: SearchParams, key: string): string | null {
 /** The target in a widget page's query; null when it names nothing (a new widget). */
 export function parseWidgetTarget(params: SearchParams): WidgetTarget | null {
   const db = single(params, 'db');
-  if (db) return { kind: 'db', id: db, viewId: single(params, 'v') };
+  if (db) {
+    const target: WidgetTarget = { kind: 'db', id: db, viewId: single(params, 'v') };
+    return single(params, 'd') === String(WIDGET_WEEK_DAYS) ? { ...target, days: WIDGET_WEEK_DAYS } : target;
+  }
   const page = single(params, 'page');
   if (page) return { kind: 'page', id: page };
   const dashboard = single(params, 'dashboard');
@@ -39,7 +47,9 @@ export function parseWidgetTarget(params: SearchParams): WidgetTarget | null {
 /** The query string for a target, without `?` — what the shell stores. */
 export function widgetQuery(target: WidgetTarget | null): string {
   if (!target) return '';
-  if (target.kind === 'db') return target.viewId ? `db=${target.id}&v=${target.viewId}` : `db=${target.id}`;
+  if (target.kind === 'db') {
+    return `db=${target.id}${target.viewId ? `&v=${target.viewId}` : ''}${target.days ? `&d=${target.days}` : ''}`;
+  }
   if (target.kind === 'page') return `page=${target.id}`;
   return `dashboard=${target.id}`;
 }

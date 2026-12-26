@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
-import { useInWidget, useOpenAppPage } from '@/lib/desktop/widgetHost';
+import { useInWidget, useOpenAppPage, useWidgetDays } from '@/lib/desktop/widgetHost';
 import { formatDateValue } from '@/lib/types/properties';
 import { ChevronLeft, ChevronRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, GripVertical, Trash2, Calendar as CalendarIcon, Plus, Copy, ArrowUpRight, Maximize2, Link2, Repeat, Unlink, MoreHorizontal, Bell, BellOff, BellRing } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -123,6 +123,13 @@ const getWeekDays = (date: Date, firstDayOfWeek: 'sunday' | 'monday') => {
   return days;
 };
 
+/** `count` days in a row, `date` first (a widget's "7 days from today"). */
+const getRollingDays = (date: Date, count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    date: new Date(date.getFullYear(), date.getMonth(), date.getDate() + i),
+    isCurrentMonth: true,
+  }));
+
 /** Every day of `date`'s month — the phone's agenda lists the month itself, not the grid's
  *  rolling six weeks. */
 const getMonthAgendaDates = (date: Date) => {
@@ -146,11 +153,11 @@ const getPhoneServerSnapshot = () => false;
 const sentenceCase = (text: string, locale: string) =>
   text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
 
-/** Localized short weekday names in grid order, with which of them fall on a weekend.
- *  4 Jan 2026 is a Sunday — any known Sunday works as the reference week. */
-function weekdayHeaders(locale: string, firstDayOfWeek: 'sunday' | 'monday') {
+/** Localized short weekday names in grid order from `firstDow` (0 = Sunday), with which of
+ *  them fall on a weekend. 4 Jan 2026 is a Sunday — any known Sunday works as the reference week. */
+function weekdayHeaders(locale: string, firstDow: number) {
   const fmt = new Intl.DateTimeFormat(locale, { weekday: 'short' });
-  const order = firstDayOfWeek === 'monday' ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6];
+  const order = Array.from({ length: 7 }, (_, i) => (firstDow + i) % 7);
   return order.map((dow) => ({
     dow,
     label: fmt.format(new Date(2026, 0, 4 + dow)),
@@ -163,7 +170,7 @@ export default function CalendarView({
   currentUserId,
   pages,
   dateCol,
-  viewMode,
+  viewMode: savedViewMode,
   firstDayOfWeek,
   hasSorts = false,
   onCardClick,
@@ -190,10 +197,28 @@ export default function CalendarView({
   const locale = useLocale();
   // router.push, or — inside a desktop widget — the main window.
   const openAppPage = useOpenAppPage();
-  // A desktop widget always gets the month grid, filled to the window's height, with
+  // A desktop widget always gets the grid, filled to the window's height, with
   // title-only cards: it is read at a glance, and its width says nothing about a phone.
   const compact = useInWidget();
+  // The widget's one-row layout: this many days, today first, whatever the view's own mode.
+  const rollingDays = useWidgetDays();
+  const viewMode = rollingDays ? 'week' : savedViewMode;
   const [currentDate, setCurrentDate] = useState(() => new Date());
+  // A widget stays open for days: at midnight (or on waking up later) "today" moves on, and
+  // so does the grid, unless the person had paged to another date.
+  const [today, setToday] = useState(() => formatYYYYMMDD(new Date()));
+  useEffect(() => {
+    if (!compact) return;
+    const check = () => {
+      const now = new Date();
+      const nowStr = formatYYYYMMDD(now);
+      if (nowStr === today) return;
+      setToday(nowStr);
+      setCurrentDate((prev) => (formatYYYYMMDD(prev) === today ? now : prev));
+    };
+    const timer = setInterval(check, 30_000);
+    return () => clearInterval(timer);
+  }, [compact, today]);
   const [activeIconPickerPageId, setActiveIconPickerPageId] = useState<string | null>(null);
   // Anchor for the open icon picker — set from the button's click handler (an
   // event handler, so no ref access during render) instead of reading a
@@ -389,8 +414,9 @@ export default function CalendarView({
     });
 
   const days = useMemo(() => {
+    if (rollingDays) return getRollingDays(currentDate, rollingDays);
     return viewMode === 'month' ? getMonthDays(currentDate, firstDayOfWeek) : getWeekDays(currentDate, firstDayOfWeek);
-  }, [currentDate, viewMode, firstDayOfWeek]);
+  }, [currentDate, viewMode, firstDayOfWeek, rollingDays]);
 
   const isPhone = useSyncExternalStore(subscribePhone, getPhoneSnapshot, getPhoneServerSnapshot);
   const showAgenda = isPhone && !compact;
@@ -488,20 +514,14 @@ export default function CalendarView({
     if (viewMode === 'month') {
       return currentDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
     }
-    let currentDay = currentDate.getDay();
-    if (firstDayOfWeek === 'monday') {
-      currentDay = currentDay === 0 ? 6 : currentDay - 1;
-    }
-    const start = new Date(currentDate);
-    start.setDate(currentDate.getDate() - currentDay);
-    const end = new Date(start);
-    end.setDate(start.getDate() + 6);
+    const start = days[0].date;
+    const end = days[days.length - 1].date;
     // formatRange drops the repeated month/year the way each locale expects
     // ("Sep 28 – Oct 4, 2026", "28 Eyl – 4 Eki 2026").
     return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).formatRange(start, end);
   };
 
-  const weekdays = weekdayHeaders(locale, firstDayOfWeek);
+  const weekdays = weekdayHeaders(locale, rollingDays ? days[0].date.getDay() : firstDayOfWeek === 'monday' ? 1 : 0);
 
   const isSameDay = (d1: Date, d2: Date) => {
     return (

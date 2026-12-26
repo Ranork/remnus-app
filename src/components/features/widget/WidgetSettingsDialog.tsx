@@ -14,11 +14,12 @@ import PageIcon from '@/components/features/PageIcon';
 import { getAllWorkspaceItems, getWorkspaces, type WorkspaceItemRow } from '@/lib/actions/workspace';
 import { getDatabase } from '@/lib/actions/database';
 import { getAutostart, getWidget, isDesktopShell, setAutostart, updateWidget, type WidgetMode } from '@/lib/desktop/widgets';
-import { WIDGET_OPACITY_MAX, WIDGET_OPACITY_MIN, clampOpacity, widgetPath, widgetQuery, type WidgetTarget } from '@/lib/desktop/widgetTarget';
+import { WIDGET_OPACITY_MAX, WIDGET_OPACITY_MIN, WIDGET_WEEK_DAYS, clampOpacity, widgetPath, widgetQuery, type WidgetTarget } from '@/lib/desktop/widgetTarget';
+import type { DatabaseView as SavedView } from '@/lib/types/views';
 import { cn } from '@/lib/cn';
 
 type Workspace = { id: string; name: string };
-type View = { id: string; name: string };
+type View = { id: string; name: string; calendar: boolean };
 type Row = { item: WorkspaceItemRow; depth: number };
 
 /** The workspace's items in sidebar order (parents before their children), with depth. */
@@ -85,6 +86,8 @@ export default function WidgetSettingsDialog({
   const [search, setSearch] = useState('');
   const [views, setViews] = useState<View[] | null>(null);
   const [viewId, setViewId] = useState<string | null>(target?.kind === 'db' ? target.viewId : null);
+  // A calendar view: its own layout, or one row of days from today.
+  const [week, setWeek] = useState(target?.kind === 'db' && !!target.days);
   const [mode, setMode] = useState<WidgetMode>('desktop');
   const [autostart, setAutostartState] = useState<boolean | null>(null);
   const [initialAutostart, setInitialAutostart] = useState<boolean | null>(null);
@@ -140,7 +143,7 @@ export default function WidgetSettingsDialog({
     getDatabase(selectedDatabaseId)
       .then((db) => {
         if (cancelled) return;
-        const list = ((db?.views ?? []) as View[]).map((v) => ({ id: v.id, name: v.name }));
+        const list = ((db?.views ?? []) as SavedView[]).map((v) => ({ id: v.id, name: v.name, calendar: v.config?.type === 'calendar' }));
         setViews(list);
         setViewId((prev) => (prev && list.some((v) => v.id === prev) ? prev : (list[0]?.id ?? null)));
       })
@@ -164,9 +167,11 @@ export default function WidgetSettingsDialog({
     return treeOrder(inWorkspace);
   }, [items, workspaceId, search]);
 
+  // Until the views are here, a saved one-row layout is kept as it is.
+  const isCalendar = views?.find((v) => v.id === viewId)?.calendar ?? false;
   const nextTarget: WidgetTarget | null = selected
     ? selected.type === 'database' && selected.databaseId
-      ? { kind: 'db', id: selected.databaseId, viewId }
+      ? { kind: 'db', id: selected.databaseId, viewId, ...(week && (isCalendar || !views) ? { days: WIDGET_WEEK_DAYS } : {}) }
       : selected.type === 'dashboard'
         ? { kind: 'dashboard', id: selected.id }
         : { kind: 'page', id: selected.id }
@@ -278,6 +283,15 @@ export default function WidgetSettingsDialog({
                   size="sm"
                 />
               </label>
+            )}
+            {selected?.type === 'database' && isCalendar && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs text-fg-3">{t('calendarLayoutLabel')}</span>
+                <RadioCards value={week ? 'week' : 'view'} onValueChange={(v) => setWeek(v === 'week')} aria-label={t('calendarLayoutLabel')}>
+                  <RadioCard size="sm" value="view" title={t('calendarLayoutView')} />
+                  <RadioCard size="sm" value="week" title={t('calendarLayoutWeek')} />
+                </RadioCards>
+              </div>
             )}
           </section>
 
