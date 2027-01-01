@@ -45,6 +45,31 @@ const FIRST_VISIT_WINDOW_DAYS = 7;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2027-01-01-widget-calendar-list',
+    date: '2027-01-01',
+    category: 'new',
+    title: {
+      en: 'Your calendar as a list on your desktop',
+      tr: 'Takviminiz masaüstünde liste olarak',
+      de: 'Ihr Kalender als Liste auf dem Desktop',
+      es: 'Tu calendario como lista en el escritorio',
+      fr: 'Votre calendrier en liste sur le bureau',
+      hi: 'आपका कैलेंडर डेस्कटॉप पर सूची के रूप में',
+      ru: 'Календарь списком на рабочем столе',
+      zh: '在桌面上以列表查看日历',
+    },
+    summary: {
+      en: 'A calendar widget can now list what is coming up day by day, with today at the top and empty days left out, when you pick the list in the widget’s settings.',
+      tr: 'Takvim widget’ı artık ayarlarından listeyi seçtiğinizde sıradaki işlerinizi gün gün, bugün en üstte olacak ve boş günleri atlayacak şekilde gösteriyor.',
+      de: 'Ein Kalender-Widget kann jetzt Tag für Tag auflisten, was ansteht, mit heute ganz oben und ohne leere Tage, wenn Sie in den Widget-Einstellungen die Liste wählen.',
+      es: 'Un widget de calendario ahora puede mostrar día a día lo que viene, con hoy arriba y sin los días vacíos, si eliges la lista en los ajustes del widget.',
+      fr: 'Un widget calendrier peut désormais lister jour par jour ce qui arrive, avec aujourd’hui en haut et sans les jours vides, si vous choisissez la liste dans ses réglages.',
+      hi: 'विजेट की सेटिंग में सूची चुनने पर कैलेंडर विजेट अब आने वाले काम दिन के हिसाब से दिखाता है, जिसमें आज सबसे ऊपर रहता है और खाली दिन छोड़ दिए जाते हैं।',
+      ru: 'Виджет календаря теперь может показывать предстоящее списком по дням, с сегодняшним днём наверху и без пустых дней, если выбрать список в настройках виджета.',
+      zh: '在小组件设置中选择列表后，日历小组件现在可以按天列出接下来的安排，今天排在最上面，并跳过没有内容的日子。',
+    },
+  },
+  {
     id: '2026-12-26-reconnects-by-itself',
     date: '2026-12-26',
     category: 'improved',

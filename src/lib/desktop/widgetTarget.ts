@@ -6,14 +6,19 @@
 // path: the page builds every path itself.
 
 export type WidgetTarget =
-  /** `days`: a calendar view as one row of that many days from today, instead of its own layout. */
-  | { kind: 'db'; id: string; viewId: string | null; days?: WidgetDays }
+  /** `layout`: a calendar view laid out for the widget, instead of as the view itself is. */
+  | { kind: 'db'; id: string; viewId: string | null; layout?: WidgetCalendarLayout }
   | { kind: 'page'; id: string }
   | { kind: 'dashboard'; id: string };
 
-/** The one-row calendar's length: a week, today first. */
-export const WIDGET_WEEK_DAYS = 7;
-export type WidgetDays = typeof WIDGET_WEEK_DAYS;
+/** A widget's own calendar layouts: one row of days, or the days with cards as a list. Both start today. */
+export type WidgetCalendarLayout = 'week' | 'list';
+
+/** How many days each layout covers. */
+export const WIDGET_LAYOUT_DAYS: Record<WidgetCalendarLayout, number> = { week: 7, list: 30 };
+
+/** Each layout as `d=` carries it (`7` is in the addresses of widgets people already have). */
+const LAYOUT_PARAM: Record<WidgetCalendarLayout, string> = { week: '7', list: 'list' };
 
 /** Ids of workspace items, databases, views and widgets: the shell's character set. */
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -35,7 +40,9 @@ export function parseWidgetTarget(params: SearchParams): WidgetTarget | null {
   const db = single(params, 'db');
   if (db) {
     const target: WidgetTarget = { kind: 'db', id: db, viewId: single(params, 'v') };
-    return single(params, 'd') === String(WIDGET_WEEK_DAYS) ? { ...target, days: WIDGET_WEEK_DAYS } : target;
+    const d = single(params, 'd');
+    const layout = (Object.keys(LAYOUT_PARAM) as WidgetCalendarLayout[]).find((key) => LAYOUT_PARAM[key] === d);
+    return layout ? { ...target, layout } : target;
   }
   const page = single(params, 'page');
   if (page) return { kind: 'page', id: page };
@@ -48,7 +55,7 @@ export function parseWidgetTarget(params: SearchParams): WidgetTarget | null {
 export function widgetQuery(target: WidgetTarget | null): string {
   if (!target) return '';
   if (target.kind === 'db') {
-    return `db=${target.id}${target.viewId ? `&v=${target.viewId}` : ''}${target.days ? `&d=${target.days}` : ''}`;
+    return `db=${target.id}${target.viewId ? `&v=${target.viewId}` : ''}${target.layout ? `&d=${LAYOUT_PARAM[target.layout]}` : ''}`;
   }
   if (target.kind === 'page') return `page=${target.id}`;
   return `dashboard=${target.id}`;

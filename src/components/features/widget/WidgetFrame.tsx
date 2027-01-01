@@ -299,7 +299,7 @@ export default function WidgetFrame({
       >
         {state === 'ready' ? (
           <div className={kind === 'database' ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'min-h-0 flex-1 overflow-y-auto'}>
-            <WidgetHost days={target?.kind === 'db' ? target.days : undefined}>{children}</WidgetHost>
+            <WidgetHost calendarLayout={target?.kind === 'db' ? target.layout : undefined}>{children}</WidgetHost>
           </div>
         ) : (
           <div className="flex flex-1 items-center justify-center overflow-y-auto">

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
-import { useInWidget, useOpenAppPage, useWidgetDays } from '@/lib/desktop/widgetHost';
+import { useInWidget, useOpenAppPage, useWidgetCalendarLayout } from '@/lib/desktop/widgetHost';
+import { WIDGET_LAYOUT_DAYS } from '@/lib/desktop/widgetTarget';
 import { formatDateValue } from '@/lib/types/properties';
 import { ChevronLeft, ChevronRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, GripVertical, Trash2, Calendar as CalendarIcon, Plus, Copy, ArrowUpRight, Maximize2, Link2, Repeat, Unlink, MoreHorizontal, Bell, BellOff, BellRing } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -123,7 +124,7 @@ const getWeekDays = (date: Date, firstDayOfWeek: 'sunday' | 'monday') => {
   return days;
 };
 
-/** `count` days in a row, `date` first (a widget's "7 days from today"). */
+/** `count` days in a row, `date` first (a widget's row or list of days from today). */
 const getRollingDays = (date: Date, count: number) =>
   Array.from({ length: count }, (_, i) => ({
     date: new Date(date.getFullYear(), date.getMonth(), date.getDate() + i),
@@ -197,11 +198,14 @@ export default function CalendarView({
   const locale = useLocale();
   // router.push, or — inside a desktop widget — the main window.
   const openAppPage = useOpenAppPage();
-  // A desktop widget always gets the grid, filled to the window's height, with
-  // title-only cards: it is read at a glance, and its width says nothing about a phone.
+  // A desktop widget gets the grid, filled to the window's height, with title-only cards
+  // (it is read at a glance, and its width says nothing about a phone) — unless its
+  // settings ask for the list.
   const compact = useInWidget();
-  // The widget's one-row layout: this many days, today first, whatever the view's own mode.
-  const rollingDays = useWidgetDays();
+  const widgetLayout = useWidgetCalendarLayout();
+  const widgetList = widgetLayout === 'list';
+  // The widget's own layouts: this many days, today first, whatever the view's own mode.
+  const rollingDays = widgetLayout && WIDGET_LAYOUT_DAYS[widgetLayout];
   const viewMode = rollingDays ? 'week' : savedViewMode;
   const [currentDate, setCurrentDate] = useState(() => new Date());
   // A widget stays open for days: at midnight (or on waking up later) "today" moves on, and
@@ -419,8 +423,9 @@ export default function CalendarView({
   }, [currentDate, viewMode, firstDayOfWeek, rollingDays]);
 
   const isPhone = useSyncExternalStore(subscribePhone, getPhoneSnapshot, getPhoneServerSnapshot);
-  const showAgenda = isPhone && !compact;
-  // The agenda's days: the whole month (the grid shows a rolling six weeks), or the week.
+  const showAgenda = widgetList || (isPhone && !compact);
+  // The agenda's days: the whole month (the grid shows a rolling six weeks), the week, or
+  // the widget list's days from today.
   const agendaDates = useMemo(
     () => (viewMode === 'month' ? getMonthAgendaDates(currentDate) : days.map((d) => d.date)),
     [viewMode, currentDate, days],
@@ -488,7 +493,7 @@ export default function CalendarView({
       if (viewMode === 'month') {
         d.setMonth(d.getMonth() - 1);
       } else {
-        d.setDate(d.getDate() - 7);
+        d.setDate(d.getDate() - (rollingDays ?? 7));
       }
       return d;
     });
@@ -500,7 +505,7 @@ export default function CalendarView({
       if (viewMode === 'month') {
         d.setMonth(d.getMonth() + 1);
       } else {
-        d.setDate(d.getDate() + 7);
+        d.setDate(d.getDate() + (rollingDays ?? 7));
       }
       return d;
     });
@@ -567,10 +572,13 @@ export default function CalendarView({
 
   const todayStr = formatYYYYMMDD(new Date());
 
+  // The widget's list leaves out the days without cards, except today.
   const agendaDays: AgendaDay[] = showAgenda
-    ? agendaDates.map((date) => ({ date, dayStr: formatYYYYMMDD(date), pages: getPagesForDay(date) }))
+    ? agendaDates
+        .map((date) => ({ date, dayStr: formatYYYYMMDD(date), pages: getPagesForDay(date) }))
+        .filter((day) => !widgetList || day.pages.length > 0 || day.dayStr === todayStr)
     : [];
-  // A card in the phone's agenda: the board's card look with room for the whole title and
+  // A card in the agenda: the board's card look with room for the whole title and
   // its properties; a tap opens it, "⋯" (or a long press) brings up the card menu.
   const renderAgendaCard = (page: any) => {
     const markValue = markColumn ? page.properties[markColumn.id] : undefined;
@@ -587,7 +595,7 @@ export default function CalendarView({
           }
         }}
         onContextMenu={(e) => cardMenu.open(e, buildCardMenu(page.id))}
-        className="relative flex min-h-11 cursor-pointer items-start gap-2 rounded-control bg-raised py-2 pl-3 pr-1 shadow-[inset_0_0_0_1px_var(--card-edge,var(--color-line))] select-none active:shadow-[inset_0_0_0_1px_var(--card-edge-strong,var(--color-line-strong))]"
+        className={`relative flex cursor-pointer items-start gap-2 rounded-control bg-raised pl-3 pr-1 ${widgetList ? 'min-h-9 py-1 pointer-coarse:min-h-11' : 'min-h-11 py-2'} shadow-[inset_0_0_0_1px_var(--card-edge,var(--color-line))] select-none active:shadow-[inset_0_0_0_1px_var(--card-edge-strong,var(--color-line-strong))]`}
         style={tintColumn ? cardTintStyle(tintColumn, page.properties[tintColumn.id]) : undefined}
       >
         {markColumn && markAsAccent && (
@@ -612,7 +620,7 @@ export default function CalendarView({
               />
             </span>
           </div>
-          <div className="flex flex-col gap-1 pt-1.5 empty:hidden">{renderCardProperties(page)}</div>
+          <div className={`flex empty:hidden ${widgetList ? 'flex-wrap gap-x-3 gap-y-1 pt-1' : 'flex-col gap-1 pt-1.5'}`}>{renderCardProperties(page)}</div>
         </div>
         <button
           type="button"
@@ -622,7 +630,7 @@ export default function CalendarView({
           }}
           aria-label={t('cardOptions')}
           title={t('cardOptions')}
-          className="flex size-11 -my-1.5 shrink-0 cursor-pointer items-center justify-center rounded-control text-fg-3 transition-colors hover:bg-hover hover:text-fg"
+          className={`flex shrink-0 cursor-pointer items-center justify-center rounded-control text-fg-3 transition-colors hover:bg-hover hover:text-fg ${widgetList ? 'size-7 pointer-coarse:size-11' : 'size-11 -my-1.5'}`}
         >
           <MoreHorizontal size={18} />
         </button>
@@ -630,8 +638,8 @@ export default function CalendarView({
     );
   };
 
-  const prevLabel = viewMode === 'month' ? t('calendarPrevMonth') : t('calendarPrevWeek');
-  const nextLabel = viewMode === 'month' ? t('calendarNextMonth') : t('calendarNextWeek');
+  const prevLabel = widgetList ? t('calendarPrevDays', { days: days.length }) : viewMode === 'month' ? t('calendarPrevMonth') : t('calendarPrevWeek');
+  const nextLabel = widgetList ? t('calendarNextDays', { days: days.length }) : viewMode === 'month' ? t('calendarNextMonth') : t('calendarNextWeek');
 
   return (
     <div className="flex flex-col text-fg h-full">
@@ -689,6 +697,8 @@ export default function CalendarView({
           locale={locale}
           todayLabel={t('today')}
           addLabel={t('calendarAddToDay')}
+          dense={widgetList}
+          emptyLabel={t('calendarNoCards')}
           onCreate={onCreatePage ? (dayStr) => onCreatePage({ [dateCol]: dayStr }) : undefined}
           renderCard={renderAgendaCard}
         />

@@ -18,9 +18,11 @@ const check = (label: string, actual: unknown, expected: unknown) => {
 // ── query → target ──
 check('database + view', parseWidgetTarget({ db: 'db_1', v: 'view-2' }), { kind: 'db', id: 'db_1', viewId: 'view-2' });
 check('database alone', parseWidgetTarget({ db: 'db_1' }), { kind: 'db', id: 'db_1', viewId: null });
-check('seven days from today', parseWidgetTarget({ db: 'x', v: 'y', d: '7' }), { kind: 'db', id: 'x', viewId: 'y', days: 7 });
-check('other day counts ignored', parseWidgetTarget({ db: 'x', d: '30' }), { kind: 'db', id: 'x', viewId: null });
-check('days mean nothing on a page', parseWidgetTarget({ page: 'p', d: '7' }), { kind: 'page', id: 'p' });
+check('seven days from today', parseWidgetTarget({ db: 'x', v: 'y', d: '7' }), { kind: 'db', id: 'x', viewId: 'y', layout: 'week' });
+check('list from today', parseWidgetTarget({ db: 'x', v: 'y', d: 'list' }), { kind: 'db', id: 'x', viewId: 'y', layout: 'list' });
+check('the saved address of a 7-day widget stays', widgetQuery({ kind: 'db', id: 'x', viewId: 'y', layout: 'week' }), 'db=x&v=y&d=7');
+check('other layouts ignored', parseWidgetTarget({ db: 'x', d: '30' }), { kind: 'db', id: 'x', viewId: null });
+check('a layout means nothing on a page', parseWidgetTarget({ page: 'p', d: '7' }), { kind: 'page', id: 'p' });
 check('page', parseWidgetTarget({ page: 'p1' }), { kind: 'page', id: 'p1' });
 check('dashboard', parseWidgetTarget({ dashboard: 'd1' }), { kind: 'dashboard', id: 'd1' });
 check('nothing', parseWidgetTarget({}), null);
@@ -33,8 +35,9 @@ check('too long', parseWidgetTarget({ page: 'a'.repeat(65) }), null);
 for (const target of [
   { kind: 'db', id: 'abc', viewId: 'v1' },
   { kind: 'db', id: 'abc', viewId: null },
-  { kind: 'db', id: 'abc', viewId: 'v1', days: 7 },
-  { kind: 'db', id: 'abc', viewId: null, days: 7 },
+  { kind: 'db', id: 'abc', viewId: 'v1', layout: 'week' },
+  { kind: 'db', id: 'abc', viewId: null, layout: 'week' },
+  { kind: 'db', id: 'abc', viewId: 'v1', layout: 'list' },
   { kind: 'page', id: 'p' },
   { kind: 'dashboard', id: 'd' },
 ] as const) {

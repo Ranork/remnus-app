@@ -6,7 +6,8 @@ import { cn } from '@/lib/cn';
 // The calendar on a phone (Mobile PWA phase 2, F11): the period as a list of days, one
 // under the other, instead of a seven-column grid that showed three or four days at a
 // time and cut every title at ten characters. Days with cards list them in full; the
-// others shrink to one line that still has its "+". It opens on today.
+// others shrink to one line that still has its "+". It opens on today. A desktop widget's
+// list layout is the same list, `dense` and with only the days that have cards.
 //
 // Layout only — the cards themselves (and what a tap or the menu does) come from
 // CalendarView through `renderCard`, so the board's card language stays in one place.
@@ -24,6 +25,8 @@ export default function CalendarAgenda({
   locale,
   todayLabel,
   addLabel,
+  emptyLabel,
+  dense = false,
   onCreate,
   renderCard,
 }: {
@@ -32,6 +35,10 @@ export default function CalendarAgenda({
   locale: string;
   todayLabel: string;
   addLabel: string;
+  /** Shown when there is no day to list. */
+  emptyLabel: string;
+  /** Mouse-sized rows (a desktop widget); a touch screen keeps the finger-sized ones. */
+  dense?: boolean;
   /** Absent for a Viewer. */
   onCreate?: (dayStr: string) => void;
   renderCard: (page: any, dayStr: string) => React.ReactNode;
@@ -51,6 +58,7 @@ export default function CalendarAgenda({
 
   return (
     <div ref={scrollRef} className="relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain pb-6">
+      {days.length === 0 && <p className="px-2 py-6 text-center text-ui text-fg-3">{emptyLabel}</p>}
       <ol className="flex flex-col">
         {days.map(({ date, dayStr, pages }) => {
           const isToday = dayStr === todayStr;
@@ -64,7 +72,7 @@ export default function CalendarAgenda({
               data-agenda-today={isToday ? '' : undefined}
               className={cn('border-b border-line', pages.length > 0 && 'pb-3')}
             >
-              <div className="flex min-h-11 items-center gap-2.5">
+              <div className={cn('flex items-center gap-2.5', dense ? 'min-h-9 pointer-coarse:min-h-11' : 'min-h-11')}>
                 <span
                   aria-hidden
                   className={cn(
@@ -94,14 +102,17 @@ export default function CalendarAgenda({
                     onClick={() => onCreate(dayStr)}
                     aria-label={`${addLabel}: ${label}`}
                     title={addLabel}
-                    className="-mr-1.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-control text-fg-3 transition-colors hover:bg-hover hover:text-fg active:bg-hover"
+                    className={cn(
+                      'flex shrink-0 cursor-pointer items-center justify-center rounded-control text-fg-3 transition-colors hover:bg-hover hover:text-fg active:bg-hover',
+                      dense ? 'mr-1 size-7 pointer-coarse:-mr-1.5 pointer-coarse:size-11' : '-mr-1.5 size-11',
+                    )}
                   >
                     <Plus size={18} />
                   </button>
                 )}
               </div>
               {pages.length > 0 && (
-                <div className="flex flex-col gap-2 pl-9.5">
+                <div className={cn('flex flex-col', dense ? 'gap-1.5 pl-2' : 'gap-2 pl-9.5')}>
                   {pages.map((page) => (
                     <React.Fragment key={page.id}>{renderCard(page, dayStr)}</React.Fragment>
                   ))}
