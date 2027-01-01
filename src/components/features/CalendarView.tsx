@@ -4,12 +4,12 @@ import React, { useState, useMemo, useRef, useEffect, useLayoutEffect, useSyncEx
 import { useInWidget, useOpenAppPage, useWidgetCalendarLayout } from '@/lib/desktop/widgetHost';
 import { WIDGET_LAYOUT_DAYS } from '@/lib/desktop/widgetTarget';
 import { formatDateValue } from '@/lib/types/properties';
-import { ChevronLeft, ChevronRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, GripVertical, Trash2, Calendar as CalendarIcon, Plus, Copy, ArrowUpRight, Maximize2, Link2, Repeat, Unlink, MoreHorizontal, Bell, BellOff, BellRing } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, GripVertical, Trash2, Calendar as CalendarIcon, Plus, Copy, ArrowUpRight, Maximize2, Link2, Repeat, Unlink, MoreHorizontal, Bell, BellOff, BellRing, Info } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Tooltip } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipRoot, TooltipTrigger } from '@/components/ui/tooltip';
 import { useContextMenu, type MenuItem } from './ContextMenu';
 import CalendarAgenda, { type AgendaDay } from './CalendarAgenda';
 import PageIcon from './PageIcon';
@@ -351,7 +351,6 @@ export default function CalendarView({
   const propsToShow = cardProperties !== undefined && cardProperties.length > 0
     ? cardProperties.map((id) => availableProps.find((c) => c.id === id)).filter(Boolean) as any[]
     : availableProps.slice(0, 1);
-  const textClass = propertyTextClamp === 'wrap' ? 'break-words whitespace-pre-wrap' : 'truncate';
   // The "Mark events by" property — only a select/status can mark (a dot needs a colour).
   const isColorColumn = (c: any) => ['select', 'multi_select', 'status'].includes(c.type);
   const markColumn = cardAppearance?.markCol
@@ -363,9 +362,12 @@ export default function CalendarView({
     : undefined;
 
   // A card's property lines (the view's "Card properties"), shared by the month grid and
-  // the phone's agenda list.
-  const renderCardProperties = (page: any) =>
-    propsToShow.map((c) => {
+  // the phone's agenda list. `full` (the widget list's tooltip) names every property and
+  // cuts none short, whatever the view says.
+  const renderCardProperties = (page: any, full = false) => {
+    const wrap = full || propertyTextClamp === 'wrap';
+    const textClass = wrap ? 'break-words whitespace-pre-wrap' : 'truncate';
+    return propsToShow.map((c) => {
       const val = page.properties[c.id];
       const isEmpty =
         val === undefined ||
@@ -386,7 +388,7 @@ export default function CalendarView({
         display = <UserAvatarStack value={val} currentUserId={currentUserId} size={18} />;
       } else if (c.type === 'multi_select' && Array.isArray(val)) {
         display = (
-          <span className={`flex gap-1 ${propertyTextClamp === 'wrap' ? 'flex-wrap' : 'flex-nowrap overflow-hidden'}`}>
+          <span className={`flex gap-1 ${wrap ? 'flex-wrap' : 'flex-nowrap overflow-hidden'}`}>
             {val.map((optVal: string) => <OptionChip key={optVal} value={optVal} options={c.options} dense />)}
           </span>
         );
@@ -407,15 +409,16 @@ export default function CalendarView({
       return (
         <div
           key={c.id}
-          className={`flex min-w-0 gap-1.5 text-2xs leading-relaxed ${propertyTextClamp === 'wrap' ? 'items-start' : 'items-center'}`}
+          className={`flex min-w-0 gap-1.5 text-2xs leading-relaxed ${wrap ? 'items-start' : 'items-center'}`}
         >
-          {showPropertyLabels && (
+          {(full || showPropertyLabels) && (
             <span className="shrink-0 text-fg-3">{c.name}</span>
           )}
           {display}
         </div>
       );
     });
+  };
 
   const days = useMemo(() => {
     if (rollingDays) return getRollingDays(currentDate, rollingDays);
@@ -579,8 +582,11 @@ export default function CalendarView({
         .filter((day) => !widgetList || day.pages.length > 0 || day.dayStr === todayStr)
     : [];
   // A card in the agenda: the board's card look with room for the whole title and
-  // its properties; a tap opens it, "⋯" (or a long press) brings up the card menu.
+  // its properties; a tap opens it, "⋯" (or a long press) brings up the card menu. In the
+  // widget's list a card is one slim row, its properties in the tooltip of the "i" before
+  // the title (a click there opens the card, like anywhere on the row).
   const renderAgendaCard = (page: any) => {
+    const details = widgetList ? renderCardProperties(page, true) : null;
     const markValue = markColumn ? page.properties[markColumn.id] : undefined;
     const icon = page.icon || defaultPageIcon;
     return (
@@ -595,7 +601,7 @@ export default function CalendarView({
           }
         }}
         onContextMenu={(e) => cardMenu.open(e, buildCardMenu(page.id))}
-        className={`relative flex cursor-pointer items-start gap-2 rounded-control bg-raised pl-3 pr-1 ${widgetList ? 'min-h-9 py-1 pointer-coarse:min-h-11' : 'min-h-11 py-2'} shadow-[inset_0_0_0_1px_var(--card-edge,var(--color-line))] select-none active:shadow-[inset_0_0_0_1px_var(--card-edge-strong,var(--color-line-strong))]`}
+        className={`relative flex cursor-pointer items-start gap-2 rounded-control bg-raised pl-3 pr-1 ${widgetList ? 'min-h-8 py-0.5 pointer-coarse:min-h-11' : 'min-h-11 py-2'} shadow-[inset_0_0_0_1px_var(--card-edge,var(--color-line))] select-none active:shadow-[inset_0_0_0_1px_var(--card-edge-strong,var(--color-line-strong))]`}
         style={tintColumn ? cardTintStyle(tintColumn, page.properties[tintColumn.id]) : undefined}
       >
         {markColumn && markAsAccent && (
@@ -603,6 +609,30 @@ export default function CalendarView({
         )}
         <div className={`min-w-0 flex-1 py-1 ${markColumn && markAsAccent && hasAccentValue(markValue) ? ACCENT_ROOM[cardAppearance!.accentSide] : ''}`}>
           <div className="flex items-start gap-2 text-sm font-medium leading-snug text-fg">
+            {details && (
+              <span className="flex h-[1lh] w-3.5 shrink-0 items-center">
+                {details.some(Boolean) && (
+                  <TooltipRoot>
+                    <TooltipTrigger
+                      delay={0}
+                      aria-label={t('cardProperties')}
+                      className="-m-1 flex cursor-pointer rounded-full p-1 text-fg-4 transition-colors hover:text-fg data-popup-open:text-fg"
+                    >
+                      <Info size={14} aria-hidden />
+                    </TooltipTrigger>
+                    {/* Clear of the "i" column, so the pointer can run down it. Solid, not the
+                        inverted tooltip: option chips are coloured for a surface. */}
+                    <TooltipContent
+                      align="start"
+                      alignOffset={24}
+                      className="flex-col items-start gap-1 bg-float px-2.5 py-2 text-fg ring-1 ring-line-strong"
+                    >
+                      {details}
+                    </TooltipContent>
+                  </TooltipRoot>
+                )}
+              </span>
+            )}
             {markColumn && !markAsAccent && (
               <span className="flex h-[1lh] items-center"><MarkDot column={markColumn} value={markValue} /></span>
             )}
@@ -620,7 +650,7 @@ export default function CalendarView({
               />
             </span>
           </div>
-          <div className={`flex empty:hidden ${widgetList ? 'flex-wrap gap-x-3 gap-y-1 pt-1' : 'flex-col gap-1 pt-1.5'}`}>{renderCardProperties(page)}</div>
+          {!widgetList && <div className="flex flex-col gap-1 pt-1.5 empty:hidden">{renderCardProperties(page)}</div>}
         </div>
         <button
           type="button"

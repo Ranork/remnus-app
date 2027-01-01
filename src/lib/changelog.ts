@@ -45,6 +45,31 @@ const FIRST_VISIT_WINDOW_DAYS = 7;
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2027-01-01-widget-list-slim-rows',
+    date: '2027-01-01',
+    category: 'improved',
+    title: {
+      en: 'More of your calendar fits in the list',
+      tr: 'Takvim listesine daha çok iş sığıyor',
+      de: 'Mehr Kalender passt in die Liste',
+      es: 'Cabe más de tu calendario en la lista',
+      fr: 'La liste montre davantage de votre calendrier',
+      hi: 'सूची में अब कैलेंडर का ज़्यादा हिस्सा दिखता है',
+      ru: 'В список помещается больше событий',
+      zh: '列表能显示更多日历内容',
+    },
+    summary: {
+      en: 'In a calendar widget’s list each card is now a single slim row, and pointing at the small “i” before its title shows the rest of its details.',
+      tr: 'Takvim widget’ının listesinde her kart artık tek ince satır ve başlığın solundaki küçük “i” işaretinin üstüne geldiğinizde kartın diğer bilgilerini görüyorsunuz.',
+      de: 'In der Liste eines Kalender-Widgets ist jede Karte jetzt eine schmale Zeile, und wenn Sie auf das kleine „i“ vor dem Titel zeigen, sehen Sie die übrigen Angaben.',
+      es: 'En la lista de un widget de calendario cada tarjeta ocupa ahora una sola fila fina, y al pasar el cursor por la pequeña «i» delante del título ves el resto de sus datos.',
+      fr: 'Dans la liste d’un widget calendrier, chaque carte tient désormais sur une seule ligne fine, et survoler le petit « i » devant son titre affiche ses autres informations.',
+      hi: 'कैलेंडर विजेट की सूची में अब हर कार्ड एक पतली पंक्ति है, और शीर्षक से पहले बने छोटे “i” पर कर्सर ले जाने से उसकी बाकी जानकारी दिखती है।',
+      ru: 'В списке виджета календаря каждая карточка теперь занимает одну тонкую строку, а остальные сведения видны при наведении на маленькую «i» перед названием.',
+      zh: '在日历小组件的列表中，每张卡片现在只占一行细条，将指针移到标题前的小“i”上即可查看其余信息。',
+    },
+  },
+  {
     id: '2027-01-01-widget-calendar-list',
     date: '2027-01-01',
     category: 'new',

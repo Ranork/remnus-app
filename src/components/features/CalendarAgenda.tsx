@@ -70,9 +70,9 @@ export default function CalendarAgenda({
               key={dayStr}
               data-agenda-day={dayStr}
               data-agenda-today={isToday ? '' : undefined}
-              className={cn('border-b border-line', pages.length > 0 && 'pb-3')}
+              className={cn('border-b border-line', pages.length > 0 && (dense ? 'pb-2' : 'pb-3'))}
             >
-              <div className={cn('flex items-center gap-2.5', dense ? 'min-h-9 pointer-coarse:min-h-11' : 'min-h-11')}>
+              <div className={cn('flex items-center gap-2.5', dense ? 'min-h-8 pointer-coarse:min-h-11' : 'min-h-11')}>
                 <span
                   aria-hidden
                   className={cn(
@@ -112,7 +112,7 @@ export default function CalendarAgenda({
                 )}
               </div>
               {pages.length > 0 && (
-                <div className={cn('flex flex-col', dense ? 'gap-1.5 pl-2' : 'gap-2 pl-9.5')}>
+                <div className={cn('flex flex-col', dense ? 'gap-1 pl-2' : 'gap-2 pl-9.5')}>
                   {pages.map((page) => (
                     <React.Fragment key={page.id}>{renderCard(page, dayStr)}</React.Fragment>
                   ))}
